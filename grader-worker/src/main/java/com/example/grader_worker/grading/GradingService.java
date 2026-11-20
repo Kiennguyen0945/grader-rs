@@ -154,8 +154,8 @@ public class GradingService {
             test.getId(),
             test.getInput(),
             test.getExpectedOutput(),
-            null,
-            null
+            test.getTimeLimitMs(),
+            test.getMemoryLimitKib()
         );
         testRequests.add(testRequest);
     }

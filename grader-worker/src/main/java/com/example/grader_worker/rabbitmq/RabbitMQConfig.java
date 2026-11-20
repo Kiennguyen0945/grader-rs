@@ -4,6 +4,7 @@ import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,6 +17,9 @@ public class RabbitMQConfig {
     private static final String EXCHANGE = "submission.exchange";
     private static final String QUEUE = "submission.queue";
     private static final String ROUTING_KEY = "submission.key";
+    private static final String DLX_EXCHANGE = "submission.dlx";
+    private static final String DLQ = "submission.dlq";
+    private static final String DLQ_ROUTING_KEY = "submission.dead";
 
     @Bean
     public DirectExchange exchange() {
@@ -23,8 +27,15 @@ public class RabbitMQConfig {
     }
 
     @Bean
-    public Queue queue() {
-        return new Queue(QUEUE);
+    public DirectExchange dlxExchange() {
+        return new DirectExchange(DLX_EXCHANGE);
+    }
+
+   
+
+    @Bean
+    public Queue dlq() {
+        return QueueBuilder.durable(DLQ).build();
     }
 
     @Bean
@@ -33,6 +44,18 @@ public class RabbitMQConfig {
             .bind(queue)
             .to(exchange)
             .with(ROUTING_KEY);
+    }
+    @Bean
+    public Binding dlqBinding(Queue dlq, DirectExchange dlxExchange) {
+        return BindingBuilder.bind(dlq).to(dlxExchange).with(DLQ_ROUTING_KEY);
+    }
+
+     @Bean
+    public Queue queue() {
+        return QueueBuilder.durable(QUEUE)
+            .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
+            .withArgument("x-dead-letter-routing-key", DLQ_ROUTING_KEY)
+            .build();
     }
 
     @Bean

@@ -35,7 +35,7 @@ public class GradingService {
 private final ExecutorService executor = Executors.newCachedThreadPool();
    public GradingResultResponse grade(GradingJobRequest request) throws IOException {
 
-    Integer PROCESS_TIMEOUT_SECONDS = 4;
+    Integer PROCESS_TIMEOUT_SECONDS = 30;
     
     Long submissionId = request.submission().submissionId();
     Long gradingRunId = request.gradingRun().gradingRunId();
