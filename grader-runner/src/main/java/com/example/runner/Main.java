@@ -21,6 +21,7 @@ public class Main {
         try {
     GradingResultResponse response = gradingService.grade(request);
     System.out.println(objectMapper.writeValueAsString(response));
+    System.exit(0);
     } catch (IOException e) {
         System.err.println("Grading failed: " + e.getMessage());
         System.exit(1);

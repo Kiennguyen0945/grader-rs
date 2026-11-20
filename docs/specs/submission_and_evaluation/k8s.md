@@ -41,3 +41,54 @@ Data is passed directly from the database -> job -> pod
 Job receives source code through db ID
 
 When a job failed to start, timemout, deleted -> Submisison Status = SYSTEM_ERROR
+
+
+
+## How to add resource limit in the right way?
+
+
+I think that the resource limit in grader runner job shouldn't use test limits to set
+Because -> each assignment has multiple tests -> each test may have its own memory and resource limit
+
+
+Policy:
+512 Mi RAM 
+No Internet Access
+
+
+
+## How to reduce grading time?
+
+My current code runs synchronusly -> create job -> wait for job to complete -> update the results
+-> it is sluggish by all mean
+
+I need something that can run beside the grader runner -> reading its output -> get the output and then terminate the job after getting the right output
+
+
+
+## how to handle grading fail?
+
+
+
+Cases:
+- Failed to read json, receive invalid JSON format
+- oomKilled
+
+TIME_LIMIT_EXCEEDED -> Don't retry this request
+MEMORY_LIMIT_EXCEEDED (OOMKilled / exit code 137) -> Don't retry this request
+RUNTIME_ERROR -> Don't retry this request
+SYSTEM_ERROR -> Don't retry this request -> save logs and send to admin
+RUNNING -> Retry this request -> delete the old ones and create new grader runner
+
+
+The recovery flow:
+
+RabbitMQ -> sends a message -> ACK -> grading successfully
+When and How RabbitMQ knows that the message is ACK or UNACK
+
+
+1. Worker grabs message (Ready -> Unacked)
+2. Worker deletes any leftover K8s Job/ConfigMap with the same ID (Idempotency)
+3. Worker creates fresh K8s Job + ConfigMap -> waits -> saves result to DB
+4. Worker deletes K8s Job + ConfigMap (Cleanup)
+5. Worker returns normally -> Spring sends ACK -> RabbitMQ deletes message

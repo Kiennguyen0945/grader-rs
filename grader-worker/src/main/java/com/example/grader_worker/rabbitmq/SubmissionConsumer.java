@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
-
+import com.example.grader_worker.grading.GradingException;
 import com.example.grader_worker.grading.GradingService;
 import com.example.grader_worker.gradingrun.GradingRun;
 import com.example.grader_worker.gradingrun.GradingRunRepository;
@@ -42,7 +42,14 @@ public class SubmissionConsumer {
             gradingService.grade(submission, gradingRun);
             submissionRepository.save(submission);
             gradingRunRepository.save(gradingRun);
-        } catch (Exception e) {
+        }  catch (GradingException e) {
+            submission.setStatus(e.getStatus());
+            gradingRun.setStatus(GradingRun.Status.FAILED);
+            gradingRun.setFinishedAt(LocalDateTime.now());
+            submissionRepository.save(submission);
+            gradingRunRepository.save(gradingRun);
+        }
+        catch (Exception e) {
             submission.setStatus(Submission.Status.SYSTEM_ERROR);
             gradingRun.setStatus(GradingRun.Status.FAILED);
             gradingRun.setFinishedAt(LocalDateTime.now());

@@ -77,7 +77,6 @@ public class GradingService {
         GradingResultResponse response = kubernetesJobService.createJob(submission.getId(), gradingRun.getId(), json);
 
         setSubmission(submission, toSubmissionStatus(response.submission().status()), response.submission().submissionGrade());
-        System.out.println("Updated Submission");
         setGradingRun(gradingRun, toGradingRunStatus(response.gradingRun().status()), response.gradingRun().gradingRunGrade(), null, response.gradingRun().startedAt(), response.gradingRun().finishedAt());
         List<SubmissionTestResponse> submissionTestResponses = response.submissionTestResponses();
         for(int i = 0; i < submissionTestResponses.size(); i++) {
