@@ -4,7 +4,6 @@ import {
   AsgPill,
   Avatar,
   Countdown,
-  displayName,
   Empty,
   fmtShort,
   GradeCell,
@@ -58,7 +57,7 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
         const [c, list, lb] = await Promise.all([
           data.course(courseId),
           data.assignments(courseId),
-          data.leaderboard(),
+          data.leaderboard(courseId, session?.username),
         ]);
         const pairs = await Promise.all(
           list.map(async (a) => [a.id, await data.submissions(a.id).catch(() => [])] as const),
@@ -79,7 +78,7 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
     return () => {
       alive = false;
     };
-  }, [courseId]);
+  }, [courseId, session?.username]);
 
   const now = Date.now();
   const openAssignments = useMemo(
@@ -90,26 +89,8 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
     [assignments, now],
   );
   const next = openAssignments[0];
-  const name = displayName(session?.username ?? 'student');
 
-  const boardRows = useMemo(() => {
-    if (board.length > 0) return board;
-    const attempts = Object.values(submissions).flat();
-    const graded = attempts.filter((s) => typeof s.grade === 'number');
-    if (graded.length === 0) return [];
-    const avg = graded.reduce((sum, s) => sum + (s.grade as number), 0) / graded.length;
-    return [
-      {
-        rank: 1,
-        username: session?.username ?? 'student',
-        name,
-        initials: '',
-        score: Math.round(avg * 100) / 10,
-        attempts: attempts.length,
-        you: true,
-      } as LeaderboardRow,
-    ];
-  }, [board, submissions, session, name]);
+  const boardRows = board;
 
   const filteredBoard = boardRows.filter((row) => {
     const q = boardQuery.trim().toLowerCase();
@@ -382,7 +363,11 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
                   <div className="pscore">{row.score.toFixed(1)}</div>
                   <div className="pmeta">
                     <span>
-                      <span className={`trend ${TREND[row.trend ?? 'same'].cls}`}>{TREND[row.trend ?? 'same'].text}</span>
+                      {row.trend ? (
+                        <span className={`trend ${TREND[row.trend].cls}`}>{TREND[row.trend].text}</span>
+                      ) : (
+                        `${row.attempts ?? 0} attempts`
+                      )}
                     </span>
                     <span>
                       {row.testsPassed ?? '—'}/{row.testsTotal ?? '—'} tests
@@ -399,7 +384,6 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
               <thead>
                 <tr>
                   <th style={{ width: '52px' }}>Rank</th>
-                  <th style={{ width: '52px' }}>Δ</th>
                   <th>Student</th>
                   <th className="num">Tests passed</th>
                   <th className="num">Attempts</th>
@@ -410,13 +394,20 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
               <tbody id="lb-rows">
                 {filteredBoard.length === 0 ? (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={6}>
                       <Empty icon={<Search size={15} />}>No students match your search.</Empty>
                     </td>
                   </tr>
                 ) : (
                   filteredBoard.map((row) => (
-                    <tr key={`${row.rank}-${row.username}`} className={row.you ? 'lb-you lb-top1' : undefined}>
+                    <tr
+                      key={`${row.rank}-${row.username}`}
+                      className={
+                        [row.you ? 'lb-you' : '', row.rank === 1 ? 'lb-top1' : '']
+                          .filter(Boolean)
+                          .join(' ') || undefined
+                      }
+                    >
                       <td>
                         <span
                           className="dispnum"
@@ -426,11 +417,6 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
                           }}
                         >
                           {row.rank}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={`trend ${TREND[row.trend ?? 'same'].cls}`}>
-                          {TREND[row.trend ?? 'same'].text}
                         </span>
                       </td>
                       <td>
@@ -459,8 +445,7 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
           </div>
           <p className="dim small" style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <ArrowRight size={15} /> Best score per student, across closed and published assignments. Ties break by
-            earlier achievement.
-            {!data.demo && ' Cohort-wide rankings are not exposed by the current API, so only your own row is shown.'}
+            earlier achievement, then fewest attempts.
           </p>
         </>
       )}

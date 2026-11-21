@@ -146,6 +146,29 @@ export interface CourseMember {
   role: User['role'];
 }
 
+export interface CourseLeaderboardEntry {
+  rank: number;
+  userId: number;
+  username: string;
+  bestScore: number;
+  testsPassed: number;
+  totalTests: number;
+  assignmentsSolved: number;
+  totalAssignments: number;
+  attempts: number;
+  achievedAt: string | null;
+  lastActiveAt: string | null;
+}
+
+export interface CourseLeaderboardResponse {
+  courseId: number;
+  courseCode: string;
+  courseName: string;
+  totalAssignments: number;
+  totalTests: number;
+  entries: CourseLeaderboardEntry[];
+}
+
 export interface LeaderboardRow {
   rank: number;
   username: string;
@@ -155,6 +178,8 @@ export interface LeaderboardRow {
   trend?: 'up' | 'down' | 'same';
   testsPassed?: number;
   testsTotal?: number;
+  assignmentsSolved?: number;
+  totalAssignments?: number;
   attempts?: number;
   lastActive?: string;
   you?: boolean;

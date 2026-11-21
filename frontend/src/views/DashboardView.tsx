@@ -36,9 +36,20 @@ export function DashboardView() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   useSetCrumb(['Home'], 'Dashboard');
 
+  const primaryCourseId = courses[0]?.id;
   useEffect(() => {
-    data.leaderboard().then(setLeaderboard).catch(() => {});
-  }, []);
+    if (!data.demo && !primaryCourseId) return;
+    let alive = true;
+    data
+      .leaderboard(primaryCourseId, session?.username)
+      .then((rows) => {
+        if (alive) setLeaderboard(rows);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [primaryCourseId, session?.username]);
 
   const username = session?.username ?? 'student';
   const name = displayName(username);
@@ -71,9 +82,9 @@ export function DashboardView() {
   });
 
   const dueRows = [...openNow, ...closed].slice(0, 4);
-  const board = data.demo
+  const board = leaderboard.length > 0
     ? leaderboard.slice(0, 5)
-    : submissions.length > 0
+    : !data.demo && submissions.length > 0
       ? [ownLeaderboardRow(name, username, submissions)]
       : [];
   const boardCourse = courses[0]?.code ?? '';

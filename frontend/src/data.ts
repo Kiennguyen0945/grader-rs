@@ -1,10 +1,12 @@
 import { apiRequest } from './api';
+import { displayName, fmtAgo, initialsOf } from './components/SharedUI';
 import { isDemo } from './dev/demo';
 import * as demo from './dev/fixtures';
 import type {
   AssignmentDetail,
   AssignmentSummary,
   Course,
+  CourseLeaderboardResponse,
   CourseMember,
   LeaderboardRow,
   NotificationItem,
@@ -119,10 +121,27 @@ export const data = {
     await apiRequest(`/assignments/${assignmentId}`, { method: 'DELETE' });
   },
 
-  async leaderboard(): Promise<LeaderboardRow[]> {
-    // The API has no leaderboard endpoint: demo shows the prototype table,
-    // live mode renders the signed-in student's own row only.
-    return isDemo() ? demo.demoLeaderboard : [];
+  async leaderboard(courseId?: number, currentUsername?: string): Promise<LeaderboardRow[]> {
+    if (isDemo()) return demo.demoLeaderboard;
+    if (!courseId) return [];
+    const res = await apiRequest<CourseLeaderboardResponse>(`/courses/${courseId}/leaderboard`);
+    return res.entries.map((entry) => {
+      const name = displayName(entry.username);
+      return {
+        rank: entry.rank,
+        username: entry.username,
+        name,
+        initials: initialsOf(name),
+        score: entry.bestScore,
+        testsPassed: entry.testsPassed,
+        testsTotal: entry.totalTests,
+        assignmentsSolved: entry.assignmentsSolved,
+        totalAssignments: entry.totalAssignments,
+        attempts: entry.attempts,
+        lastActive: fmtAgo(entry.lastActiveAt),
+        you: Boolean(currentUsername && entry.username === currentUsername),
+      };
+    });
   },
 
   async notifications(): Promise<NotificationItem[]> {
