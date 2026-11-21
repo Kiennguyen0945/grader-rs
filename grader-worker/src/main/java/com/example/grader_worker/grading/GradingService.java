@@ -21,6 +21,7 @@ import com.example.grader_worker.config.KubernetesJobService;
 import com.example.grader_worker.model.GradingJobRequest;
 import com.example.grader_worker.model.GradingResultResponse;
 import com.example.grader_worker.model.TestRequest;
+import com.example.grader_worker.rabbitmq.SubmissionStatusProducer;
 import com.example.grader_worker.model.SubmissionRequest;
 import com.example.grader_worker.model.SubmissionTestResponse;
 import com.example.grader_worker.model.GradingRunRequest;
@@ -40,6 +41,7 @@ public class GradingService {
     private final GradingRunRepository gradingRunRepository;
     private final TestRepository testRepository;
     private final KubernetesJobService kubernetesJobService;
+    private final SubmissionStatusProducer submissionStatusProducer;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     public GradingService(
@@ -48,13 +50,15 @@ public class GradingService {
             SubmissionRepository submissionRepository, 
             GradingRunRepository gradingRunRepository,
             TestRepository testRepository, 
-            KubernetesJobService kubernetesJobService) {
+            KubernetesJobService kubernetesJobService, 
+            SubmissionStatusProducer submissionStatusProducer) {
         this.assignmentRepository = assignmentRepository;
         this.submissionTestRepository = submissionTestRepository;
         this.submissionRepository = submissionRepository;
         this.gradingRunRepository = gradingRunRepository;
         this.testRepository = testRepository;
         this.kubernetesJobService = kubernetesJobService;
+        this.submissionStatusProducer = submissionStatusProducer;
     }
    public void grade(Submission submission, GradingRun gradingRun) throws IOException {
         if (gradingRun.getStatus() != GradingRun.Status.QUEUED) {
@@ -64,6 +68,14 @@ public class GradingService {
         validateAssignment(assignment, submission);
         setSubmission(submission, Submission.Status.RUNNING, null);
         setGradingRun(gradingRun, GradingRun.Status.RUNNING, null,  LocalDateTime.now(), null, null);
+
+        submissionStatusProducer.send(
+            submission.getId(),
+            gradingRun.getId(),
+            Submission.Status.RUNNING.name(),
+            GradingRun.Status.RUNNING.name(),
+            null
+        );
         SubmissionRequest submissionRequest = new SubmissionRequest(submission.getId(), submission.getSourceCode(), submission.getProgrammingLanguage().name(), Submission.Status.RUNNING.name(), null);
         LocalDateTime createdAt = LocalDateTime.now();
         GradingRunRequest gradingRunRequest = new GradingRunRequest(gradingRun.getId(), GradingRun.Status.RUNNING.name(), null, createdAt, null, null);
@@ -87,6 +99,14 @@ public class GradingService {
             SubmissionTest submissionTest = new SubmissionTest(test, gradingRun, toSubmissionTestStatus(current.status()), current.actualOutput(), current.memoryUsedKib(), current.executionTimeMs());
             submissionTestRepository.save(submissionTest);
         }
+
+        submissionStatusProducer.send(
+            submission.getId(),
+            gradingRun.getId(),
+            submission.getStatus().name(),
+            gradingRun.getStatus().name(),
+            submission.getGrade()
+        );
 
    }
 

@@ -19,14 +19,17 @@ public class SubmissionConsumer {
     private final SubmissionRepository submissionRepository;
     private final GradingRunRepository gradingRunRepository;
     private final GradingService gradingService;
+    private final SubmissionStatusProducer submissionStatusProducer;
 
     public SubmissionConsumer(
         SubmissionRepository submissionRepository,
         GradingRunRepository gradingRunRepository,
-        GradingService gradingService) {
+        GradingService gradingService,
+        SubmissionStatusProducer submissionStatusProducer) {
             this.submissionRepository = submissionRepository;
             this.gradingRunRepository = gradingRunRepository;
             this.gradingService = gradingService;
+            this.submissionStatusProducer = submissionStatusProducer;
     }
     @RabbitListener(queues = "submission.queue")
     public void receiveMessage(SubmissionGradingMessage message) {
@@ -48,6 +51,13 @@ public class SubmissionConsumer {
             gradingRun.setFinishedAt(LocalDateTime.now());
             submissionRepository.save(submission);
             gradingRunRepository.save(gradingRun);
+            submissionStatusProducer.send(
+                submission.getId(),
+                gradingRun.getId(),
+                submission.getStatus().name(),
+                gradingRun.getStatus().name(),
+                submission.getGrade()
+            );
         }
         catch (Exception e) {
             submission.setStatus(Submission.Status.SYSTEM_ERROR);
@@ -55,6 +65,13 @@ public class SubmissionConsumer {
             gradingRun.setFinishedAt(LocalDateTime.now());
             submissionRepository.save(submission);
             gradingRunRepository.save(gradingRun);
+            submissionStatusProducer.send(
+                submission.getId(),
+                gradingRun.getId(),
+                submission.getStatus().name(),
+                gradingRun.getStatus().name(),
+                submission.getGrade()
+            );
             throw new IllegalStateException("Grading failed", e);
         }
             

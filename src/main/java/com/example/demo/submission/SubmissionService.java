@@ -26,8 +26,6 @@ import java.util.List;
 import java.util.Map;
 
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Service 
 public class SubmissionService {
@@ -40,8 +38,6 @@ public class SubmissionService {
     private final GradingRunRepository gradingRunRepository;
     private final SubmissionTestRepository submissionTestRepository;
     private final TestRepository testRepository;
-    private static final Logger log =
-            LoggerFactory.getLogger(SubmissionController.class);
     public SubmissionService(
         SubmissionRepository submissionRepository,
         AssignmentRepository assignmentRepository,
@@ -147,8 +143,6 @@ public class SubmissionService {
         GradingRun gradingRun = new GradingRun(savedSubmission, null, null);
         GradingRun savedGradingRun = gradingRunRepository.save(gradingRun);
         producer.send(savedSubmission.getId(), savedGradingRun.getId());
-        log.info("Producer sent: savedSubmissionId={}, savedGradingRunId={}",
-                savedSubmission.getId(), savedGradingRun.getId());
         return SubmissionResponseDto.fromEntity(
             savedSubmission, savedGradingRun.getCreatedAt()
         );

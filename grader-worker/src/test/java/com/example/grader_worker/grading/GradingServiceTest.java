@@ -19,6 +19,8 @@ import com.example.grader_worker.assignment.AssignmentRepository;
 import com.example.grader_worker.config.KubernetesJobService;
 import com.example.grader_worker.gradingrun.GradingRun;
 import com.example.grader_worker.gradingrun.GradingRunRepository;
+import com.example.grader_worker.rabbitmq.SubmissionStatusProducer;
+import com.example.grader_worker.rabbitmq.SubmissionStatusProducer.SubmissionStatusMessage;
 import com.example.grader_worker.submission.Submission;
 import com.example.grader_worker.submission.SubmissionRepository;
 import com.example.grader_worker.submission.Submission.ProgrammingLanguage;
@@ -47,6 +49,10 @@ class GradingServiceTest {
     @Mock
     private TestRepository testRepository;
 
+
+    @Mock
+    private SubmissionStatusProducer submissionStatusProducer;
+
     private GradingService gradingService;
     private Assignment assignment;
     private com.example.grader_worker.test.Test test;
@@ -62,7 +68,8 @@ class GradingServiceTest {
             submissionRepository,
             gradingRunRepository,
             testRepository,
-            kubernetesJobService
+            kubernetesJobService,
+            submissionStatusProducer
         );
 
         assignment = new Assignment(

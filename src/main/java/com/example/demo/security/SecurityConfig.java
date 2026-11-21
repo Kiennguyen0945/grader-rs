@@ -46,6 +46,7 @@ public class SecurityConfig {
                     // The container's error dispatch must stay public, otherwise every 4xx/5xx
                     // is rewritten to an empty 403 before the client can read the message.
                     .requestMatchers("/error").permitAll()
+                    .requestMatchers("/ws/**").permitAll()
                     // User management: admins manage accounts, lecturers onboard their students.
                     .requestMatchers(HttpMethod.POST, "/api/users").hasAnyRole("ADMIN", "LECTURER")
                     // Course + enrolment management.

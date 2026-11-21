@@ -27,6 +27,7 @@ import com.example.grader_worker.assignment.AssignmentRepository;
 import com.example.grader_worker.config.KubernetesJobService;
 import com.example.grader_worker.gradingrun.GradingRun;
 import com.example.grader_worker.gradingrun.GradingRunRepository;
+import com.example.grader_worker.rabbitmq.SubmissionStatusProducer;
 import com.example.grader_worker.submission.Submission;
 import com.example.grader_worker.submission.Submission.ProgrammingLanguage;
 import com.example.grader_worker.submission.SubmissionRepository;
@@ -172,6 +173,9 @@ class SubmissionTestTest {
     @Mock
     private TestRepository testRepository;
 
+    @Mock
+    private SubmissionStatusProducer submissionStatusProducer;
+
     private GradingService gradingService;
     private Assignment assignment;
 
@@ -188,7 +192,8 @@ class SubmissionTestTest {
             submissionRepository,
             gradingRunRepository,
             testRepository,
-            kubernetesJobService
+            kubernetesJobService,
+            submissionStatusProducer
         );
 
         // an assignment with NO test cases yet; each test adds the ones it needs
