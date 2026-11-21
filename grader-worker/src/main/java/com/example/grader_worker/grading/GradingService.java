@@ -64,7 +64,7 @@ public class GradingService {
         validateAssignment(assignment, submission);
         setSubmission(submission, Submission.Status.RUNNING, null);
         setGradingRun(gradingRun, GradingRun.Status.RUNNING, null,  LocalDateTime.now(), null, null);
-        SubmissionRequest submissionRequest = new SubmissionRequest(submission.getId(), submission.getSourceCode(), Submission.Status.RUNNING.name(), null);
+        SubmissionRequest submissionRequest = new SubmissionRequest(submission.getId(), submission.getSourceCode(), submission.getProgrammingLanguage().name(), Submission.Status.RUNNING.name(), null);
         LocalDateTime createdAt = LocalDateTime.now();
         GradingRunRequest gradingRunRequest = new GradingRunRequest(gradingRun.getId(), GradingRun.Status.RUNNING.name(), null, createdAt, null, null);
         List<Test> tests = assignment.getTests();

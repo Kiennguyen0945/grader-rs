@@ -66,7 +66,8 @@ public class SubmissionService {
     public SubmissionResponseDto createSubmissionByAssignmentIdAndUserId(
             Long assignmentId,
             Long userId,
-            String sourceCode
+            String sourceCode,
+            Assignment.ProgrammingLanguage programmingLanguage
     ) {
         Assignment assignment = assignmentRepository.findById(assignmentId)
             .orElseThrow(() -> new ResponseStatusException(
@@ -106,6 +107,20 @@ public class SubmissionService {
             );
         }
 
+        if (programmingLanguage == null) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Programming language is required."
+            );
+        }
+
+        if (!assignment.getAllowedLanguages().contains(programmingLanguage)) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Programming language " + programmingLanguage + " is not allowed for this assignment."
+            );
+        }
+
         long previousAttempts =
             submissionRepository.countByAssignmentIdAndUserId(assignmentId, userId);
 
@@ -124,6 +139,7 @@ public class SubmissionService {
             user,
             sourceCode,
             Submission.Status.QUEUED,
+            programmingLanguage,
             null,
             attemptNumber
         );
@@ -209,6 +225,7 @@ public class SubmissionService {
             submission.getUser().getId(),
             submission.getUser().getUsername(),
             submission.getSourceCode(),
+            submission.getProgrammingLanguage(),
             submission.getStatus(),
             submission.getGrade(),
             submission.getAttemptNumber(),
@@ -253,6 +270,7 @@ public class SubmissionService {
         Long userId,
         String username,
         String sourceCode,
+        Assignment.ProgrammingLanguage programmingLanguage,
         Submission.Status status,
         Double grade,
         Integer attemptNumber,
@@ -272,6 +290,7 @@ public class SubmissionService {
         Long userId,
         String username,
         String sourceCode, 
+        Assignment.ProgrammingLanguage programmingLanguage,
         Submission.Status status,
         Double grade,
         Integer attemptNumber,
@@ -284,6 +303,7 @@ public class SubmissionService {
                 submission.getUser().getId(),
                 submission.getUser().getUsername(),
                 submission.getSourceCode(),
+                submission.getProgrammingLanguage(),
                 submission.getStatus(),
                 submission.getGrade(),
                 submission.getAttemptNumber(),

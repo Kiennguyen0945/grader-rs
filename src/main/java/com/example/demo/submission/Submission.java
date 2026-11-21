@@ -72,6 +72,10 @@ public class Submission {
     @Column(nullable = false)
     private Status status = Status.QUEUED;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Assignment.ProgrammingLanguage programmingLanguage;
+
     private Double grade;
 
     @Column(nullable = false)
@@ -82,11 +86,12 @@ public class Submission {
     }
 
     // Business constructor (excluding auto-generated id)
-    public Submission(Assignment assignment, User user, String sourceCode, Status status, Double grade, Integer attemptNumber) {
+    public Submission(Assignment assignment, User user, String sourceCode, Status status, Assignment.ProgrammingLanguage programmingLanguage, Double grade, Integer attemptNumber) {
         this.assignment = assignment;
         this.user = user;
         this.sourceCode = sourceCode;
         this.status = status != null ? status : Status.QUEUED;
+        this.programmingLanguage = programmingLanguage;
         this.grade = grade;
         this.attemptNumber = attemptNumber != null ? attemptNumber : 1;
     }
@@ -127,6 +132,14 @@ public class Submission {
 
     public void setStatus(Status status) {
         this.status = status;
+    }
+
+    public Assignment.ProgrammingLanguage getProgrammingLanguage() {
+        return programmingLanguage;
+    }
+
+    public void setProgrammingLanguage(Assignment.ProgrammingLanguage programmingLanguage) {
+        this.programmingLanguage = programmingLanguage;
     }
 
     public Double getGrade() {

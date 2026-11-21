@@ -2,8 +2,6 @@ package com.example.demo.submission;
 
 import java.util.List;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,18 +12,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.assignment.Assignment;
 import com.example.demo.user.CustomUserPrincipal;
 import com.example.demo.user.User;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 @RestController
 @RequestMapping("/api")
 public class SubmissionController {
 
     private final SubmissionService submissionService;
-    private static final Logger log = LoggerFactory.getLogger(SubmissionController.class);
 
 
     public SubmissionController(SubmissionService submissionService) {
@@ -41,14 +40,11 @@ public class SubmissionController {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required.");
         }
-        log.info("POST reached: assignmentId={}, userId={}, authorities={}",
-                assignmentId,
-                principal.getId(),
-                principal.getAuthorities());
         return submissionService.createSubmissionByAssignmentIdAndUserId(
             assignmentId,
             principal.getId(),
-            request.sourceCode()
+            request.sourceCode(),
+            request.programmingLanguage()
         );
     }
 
@@ -77,7 +73,8 @@ public class SubmissionController {
     }
 
     public record CreateSubmissionRequest(
-            @NotBlank String sourceCode
+            @NotBlank String sourceCode,
+            @NotNull Assignment.ProgrammingLanguage programmingLanguage
     ) {
     }
 }

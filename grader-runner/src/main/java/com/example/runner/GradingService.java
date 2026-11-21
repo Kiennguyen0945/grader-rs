@@ -53,7 +53,7 @@ private final ExecutorService executor = Executors.newCachedThreadPool();
     int passedTestCases = 0;
     int totalTestCases = tests.size();
 
-    SubmissionResponse submissionResponse = new SubmissionResponse(submissionId, submissionStatus, submissionGrade);
+    SubmissionResponse submissionResponse = new SubmissionResponse(submissionId, request.submission().programmingLanguage(), submissionStatus, submissionGrade);
     GradingRunResponse gradingRunResponse = new GradingRunResponse(gradingRunId, gradingRunStatus, gradingRunGrade, startedAt, null);
 
 
@@ -454,8 +454,9 @@ private final ExecutorService executor = Executors.newCachedThreadPool();
             String status,
             Double grade) {
         return new SubmissionResponse(
-            existing.submissionId(), 
-            status != null ? status : existing.status(), 
+            existing.submissionId(),
+            existing.programmingLanguage(),
+            status != null ? status : existing.status(),
             grade != null ? grade : existing.submissionGrade()
         );
     }

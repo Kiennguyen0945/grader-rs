@@ -16,6 +16,8 @@ FROM eclipse-temurin:21-jdk-alpine
 
 RUN apk add --no-cache time
 
+RUN apk add --no-cache time python3
+
 WORKDIR /app
 
 # Copy only the compiled JAR from the builder stage

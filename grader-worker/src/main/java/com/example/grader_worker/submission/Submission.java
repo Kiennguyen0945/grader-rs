@@ -25,6 +25,11 @@ public class Submission {
         OUTPUT_LIMIT_EXCEEDED
     }
 
+    public enum ProgrammingLanguage {
+        JAVA,
+        PYTHON
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -47,6 +52,10 @@ public class Submission {
     @Column(nullable = false)
     private Status status = Status.QUEUED;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ProgrammingLanguage programmingLanguage;
+
     private Double grade;
 
     @Column(nullable = false)
@@ -57,10 +66,11 @@ public class Submission {
     }
 
     // Business constructor (excluding auto-generated id)
-    public Submission(Assignment assignment, String sourceCode, Status status, Double grade, Integer attemptNumber) {
+    public Submission(Assignment assignment, String sourceCode, Status status, ProgrammingLanguage programmingLanguage, Double grade, Integer attemptNumber) {
         this.assignment = assignment;
         this.sourceCode = sourceCode;
         this.status = status != null ? status : Status.QUEUED;
+        this.programmingLanguage = programmingLanguage;
         this.grade = grade;
         this.attemptNumber = attemptNumber != null ? attemptNumber : 1;
     }
@@ -93,6 +103,14 @@ public class Submission {
 
     public void setStatus(Status status) {
         this.status = status;
+    }
+
+    public ProgrammingLanguage getProgrammingLanguage() {
+        return programmingLanguage;
+    }
+
+    public void setProgrammingLanguage(ProgrammingLanguage programmingLanguage) {
+        this.programmingLanguage = programmingLanguage;
     }
 
     public Double getGrade() {
