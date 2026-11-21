@@ -24,13 +24,34 @@ import { useToast } from '../components/Toasts';
 import { useSetCrumb } from '../state/crumb';
 import { useHashQuery } from '../router';
 import { data } from '../data';
+import {
+  getWsState,
+  subscribeSubmissionStatus,
+  subscribeWsState,
+  type SubmissionStatusEvent,
+  type WsConnectionState,
+} from '../ws';
 import type {
   AssignmentDetail,
   ProgrammingLanguage,
   SampleTestCase,
   SubmissionDetail,
+  SubmissionStatus,
   SubmissionSummary,
 } from '../types';
+
+interface WsEventLogItem {
+  id: number;
+  time: string;
+  topic: string;
+  status: SubmissionStatus;
+  grade: number | null;
+}
+
+function fmtWsTime(date = new Date()): string {
+  const pad = (n: number, len = 2) => String(n).padStart(len, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+}
 
 const TEMPLATES: Record<string, string> = {
   JAVA: `import java.io.*;
@@ -98,8 +119,12 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const [leftWidth, setLeftWidth] = useState(46);
   const [wsView, setWsView] = useState<'problem' | 'editor' | 'result'>('editor');
   const [saveLabel, setSaveLabel] = useState('template loaded');
+  const [wsState, setWsState] = useState<WsConnectionState>(() => getWsState());
+  const [wsEvents, setWsEvents] = useState<WsEventLogItem[]>([]);
 
   const pollRef = useRef<number | null>(null);
+  const wsSubRef = useRef<(() => void) | null>(null);
+  const wsEventSeqRef = useRef(0);
   const aliveRef = useRef(true);
   const activeIdRef = useRef<number | null>(null);
   const splitRef = useRef<HTMLDivElement | null>(null);
@@ -108,6 +133,11 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
 
   useSetCrumb([courseCode || 'Workspace'], assignment ? `${assignment.code} · ${assignment.title}` : 'Workspace');
 
+  useEffect(() => {
+    if (data.demo) return;
+    return subscribeWsState(setWsState);
+  }, []);
+
   const stopPolling = () => {
     if (pollRef.current !== null) {
       window.clearInterval(pollRef.current);
@@ -115,7 +145,14 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
     }
   };
 
-  const pollOnce = async (submissionId: number) => {
+  const stopWsSub = () => {
+    if (wsSubRef.current !== null) {
+      wsSubRef.current();
+      wsSubRef.current = null;
+    }
+  };
+
+  const fetchSubmissionDetail = async (submissionId: number) => {
     try {
       const next = await data.submission(submissionId);
       if (!aliveRef.current || activeIdRef.current !== submissionId) return;
@@ -123,17 +160,66 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
       setSubmissions((prev) =>
         prev.map((s) => (s.submissionId === submissionId ? { ...s, status: next.status, grade: next.grade } : s)),
       );
-      if (isTerminal(next.status)) stopPolling();
+      if (isTerminal(next.status)) {
+        stopPolling();
+        stopWsSub();
+      }
     } catch {
       if (activeIdRef.current === submissionId) stopPolling();
     }
   };
 
-  const startPolling = (submissionId: number) => {
+  const watchSubmission = (submissionId: number) => {
     stopPolling();
+    stopWsSub();
     activeIdRef.current = submissionId;
-    pollOnce(submissionId);
-    pollRef.current = window.setInterval(() => pollOnce(submissionId), 1400);
+    setWsEvents([]);
+
+    // 1. Initial single fetch for current status + test details.
+    fetchSubmissionDetail(submissionId);
+
+    // 2. Subscribe to real-time STOMP push updates for this submission.
+    if (!data.demo) {
+      wsSubRef.current = subscribeSubmissionStatus(submissionId, (ev: SubmissionStatusEvent) => {
+        if (!aliveRef.current || activeIdRef.current !== submissionId) return;
+        const nextStatus = ev.submissionStatus;
+        setWsEvents((prev) => [
+          ...prev.slice(-7),
+          {
+            id: ++wsEventSeqRef.current,
+            time: fmtWsTime(),
+            topic: `/topic/submissions/${submissionId}`,
+            status: nextStatus,
+            grade: ev.grade,
+          },
+        ]);
+        setSubmissions((prev) =>
+          prev.map((s) =>
+            s.submissionId === submissionId
+              ? { ...s, status: nextStatus, grade: ev.grade ?? s.grade }
+              : s,
+          ),
+        );
+        setDetail((prev) =>
+          prev && prev.submissionId === submissionId
+            ? { ...prev, status: nextStatus, grade: ev.grade ?? prev.grade }
+            : prev,
+        );
+        if (isTerminal(nextStatus)) {
+          stopPolling();
+          stopWsSub();
+          // One final fetch to load public test-case breakdown.
+          fetchSubmissionDetail(submissionId);
+        }
+      });
+    }
+
+    // 3. Fallback polling only when WS is not connected (or in demo mode).
+    pollRef.current = window.setInterval(() => {
+      if (data.demo || getWsState() !== 'connected') {
+        fetchSubmissionDetail(submissionId);
+      }
+    }, 1800);
   };
 
   useEffect(() => {
@@ -177,7 +263,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
           setDetail(null);
           setDockOpen(true);
           setDockTab('result');
-          startPolling(target.submissionId);
+          watchSubmission(target.submissionId);
         } else {
           activeIdRef.current = null;
           setActiveId(null);
@@ -192,6 +278,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
     return () => {
       aliveRef.current = false;
       stopPolling();
+      stopWsSub();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId]);
@@ -251,7 +338,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
       setDockOpen(true);
       setDockTab('result');
       setWsView('result');
-      startPolling(created.submissionId);
+      watchSubmission(created.submissionId);
       push(`Attempt #${created.attemptNumber} submitted (${langLabel(language)}) — judging started.`, 'ok');
     } catch (err: any) {
       push(err?.message || 'Submission failed.', 'err');
@@ -314,7 +401,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
     setDockOpen(true);
     setDockTab('result');
     setWsView('result');
-    startPolling(s.submissionId);
+    watchSubmission(s.submissionId);
   }
 
   if (loading) {
@@ -607,6 +694,26 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                 <ChevronRight />
               </span>
               <span className="dt">Console</span>
+              {!data.demo && (
+                <span
+                  className={
+                    wsState === 'connected'
+                      ? 'pill st-ok'
+                      : wsState === 'connecting'
+                        ? 'pill st-run'
+                        : 'pill st-queued'
+                  }
+                  style={{ marginLeft: '6px' }}
+                  title="Real-time STOMP WebSocket connection status"
+                >
+                  <span className={wsState === 'connected' ? 'livedot' : 'dot'} />
+                  {wsState === 'connected'
+                    ? 'WS Live'
+                    : wsState === 'connecting'
+                      ? 'WS Connecting'
+                      : 'Polling fallback'}
+                </span>
+              )}
               <span id="ws-docksum" className="dim small">
                 {activeStatus ? (
                   <>
@@ -727,7 +834,37 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                         : '—'}
                     </span>{' '}
                     · hidden tests counted silently
+                    {wsEvents.length > 0 && (
+                      <span className="mono" style={{ marginLeft: '8px', color: 'var(--ok)' }}>
+                        · pushed via WebSocket ({wsEvents.length} event{wsEvents.length === 1 ? '' : 's'})
+                      </span>
+                    )}
                   </div>
+
+                  {wsEvents.length > 0 && (
+                    <div
+                      className="io"
+                      style={{
+                        margin: '8px 0 12px',
+                        padding: '8px 10px',
+                        fontSize: '11.5px',
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      <div className="iolabel" style={{ marginBottom: '4px' }}>
+                        Live WebSocket push events
+                      </div>
+                      {wsEvents.map((ev) => (
+                        <div key={ev.id} className="mono">
+                          <span className="dim">{ev.time}</span>{' '}
+                          <span style={{ color: 'var(--ok)' }}>[WS]</span>{' '}
+                          <span className="mut">{ev.topic}</span> →{' '}
+                          <b style={{ color: 'var(--ink)' }}>{ev.status}</b>
+                          {typeof ev.grade === 'number' ? ` (grade ${ev.grade.toFixed(1)})` : ''}
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {results.length === 0 ? (
                     <p className="dim small" style={{ padding: '8px 2px' }}>
