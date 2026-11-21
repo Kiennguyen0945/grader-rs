@@ -15,6 +15,7 @@ import {
   subStatusLabel,
 } from '../components/SharedUI';
 import { useSetCrumb } from '../state/crumb';
+import { useToast } from '../components/Toasts';
 import { data } from '../data';
 import { navigate } from '../router';
 import type { AssignmentDetail, SubmissionStatus, SubmissionSummary } from '../types';
@@ -22,12 +23,14 @@ import type { AssignmentDetail, SubmissionStatus, SubmissionSummary } from '../t
 const STATUSES = ALL_SUBMISSION_STATUSES;
 
 export function ReviewQueueView({ assignmentId }: { assignmentId: number }) {
+  const { push } = useToast();
   const [assignment, setAssignment] = useState<AssignmentDetail | null>(null);
   const [rows, setRows] = useState<SubmissionSummary[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | SubmissionStatus>('ALL');
   const [latestOnly, setLatestOnly] = useState(true);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
 
   useSetCrumb(['Teaching'], assignment ? `${assignment.code} · Submissions` : 'Submissions');
@@ -179,6 +182,24 @@ export function ReviewQueueView({ assignmentId }: { assignmentId: number }) {
           <input type="checkbox" checked={latestOnly} onChange={(e) => setLatestOnly(e.target.checked)} />
           Latest attempt only
         </label>
+        <button
+          className="btn btn-sec btn-sm"
+          disabled={exporting}
+          onClick={async () => {
+            if (exporting) return;
+            setExporting(true);
+            try {
+              const filename = await data.exportAssignmentResultsCsv(assignment.id, assignment.code);
+              push(`Exported ${filename}`, 'ok');
+            } catch (err: any) {
+              push(err?.message || 'Could not export assignment results.', 'err');
+            } finally {
+              setExporting(false);
+            }
+          }}
+        >
+          {exporting ? 'Exporting…' : 'Export CSV'}
+        </button>
       </div>
 
       {error && (

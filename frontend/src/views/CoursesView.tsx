@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Search, Terminal } from '../components/SharedUI';
+import { CreateCourseModal } from '../components/CreateCourseModal';
 import { useOverview } from '../hooks/useOverview';
 import { useSetCrumb } from '../state/crumb';
 import { data } from '../data';
@@ -8,8 +9,9 @@ import { navigate } from '../router';
 export function CoursesView({ variant = 'student' }: { variant?: 'student' | 'lecturer' }) {
   const { loading, error, courses, assignments, reload } = useOverview();
   const [query, setQuery] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
   const isLecturer = variant === 'lecturer';
-  useSetCrumb(['Teaching'], isLecturer ? 'Courses' : 'My courses');
+  useSetCrumb([isLecturer ? 'Teaching' : 'Home'], isLecturer ? 'Courses' : 'My courses');
 
   const rows = useMemo(() => {
     const now = Date.now();
@@ -59,6 +61,14 @@ export function CoursesView({ variant = 'student' }: { variant?: 'student' | 'le
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+        {isLecturer && (
+          <>
+            <span className="spacer" />
+            <button className="btn btn-primary" onClick={() => setCreateOpen(true)}>
+              + Create course
+            </button>
+          </>
+        )}
       </div>
 
       {error && (
@@ -116,6 +126,16 @@ export function CoursesView({ variant = 'student' }: { variant?: 'student' | 'le
           })
         )}
       </div>
+      {isLecturer && (
+        <CreateCourseModal
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          onCreated={(created) => {
+            reload();
+            navigate(`/teach/courses/${created.id}`);
+          }}
+        />
+      )}
     </section>
   );
 }

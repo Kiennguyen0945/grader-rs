@@ -101,3 +101,55 @@ export async function apiRequest<T = any>(path: string, options: ApiRequestOptio
   return data as T;
 }
 
+function parseDownloadFilename(disposition: string | null, fallback: string): string {
+  if (!disposition) return fallback;
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const plainMatch = /filename="?([^";]+)"?/i.exec(disposition);
+  return plainMatch?.[1]?.trim() || fallback;
+}
+
+export async function downloadCsv(path: string, fallbackFilename: string): Promise<string> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token && isExpired(token)) {
+    endSession('Your session expired. Please sign in again.');
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { headers });
+  } catch {
+    throw new Error(`Cannot reach the API at ${API_BASE} — is the backend running?`);
+  }
+
+  if (res.status === 401) {
+    endSession('Session expired. Please sign in again.');
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(text || `Export failed with status ${res.status}`);
+  }
+
+  const blob = await res.blob();
+  const filename = parseDownloadFilename(res.headers.get('content-disposition'), fallbackFilename);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return filename;
+}
+

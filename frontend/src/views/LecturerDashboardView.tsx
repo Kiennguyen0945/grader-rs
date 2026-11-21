@@ -11,16 +11,19 @@ import {
   Lamp,
   SubPill,
   Terminal,
+  Trophy,
   displayName,
   fmtAgo,
   fmtShort,
 } from '../components/SharedUI';
+import { useToast } from '../components/Toasts';
 import { useOverview } from '../hooks/useOverview';
+import { CreateCourseModal } from '../components/CreateCourseModal';
 import { useAuth } from '../state/auth';
 import { useSetCrumb } from '../state/crumb';
 import { data } from '../data';
 import { navigate } from '../router';
-import type { SubmissionSummary } from '../types';
+import type { AssignmentSummary, SubmissionSummary } from '../types';
 
 function greeting(now = new Date()) {
   const h = now.getHours();
@@ -31,9 +34,27 @@ function greeting(now = new Date()) {
 
 export function LecturerDashboardView() {
   const { session } = useAuth();
+  const { push } = useToast();
   const { loading, error, courses, assignments, submissionsByAssignment, reload } = useOverview();
   const [studentsByCourse, setStudentsByCourse] = useState<Record<number, number>>({});
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   useSetCrumb(['Teaching'], 'Dashboard');
+
+  const activeCourse = courses[0] ?? null;
+
+  async function handleExportCourseCsv() {
+    if (!activeCourse || exportingCsv) return;
+    setExportingCsv(true);
+    try {
+      const filename = await data.exportCourseResultsCsv(activeCourse.id, activeCourse.code);
+      push(`Exported ${filename}`, 'ok');
+    } catch (err: any) {
+      push(err?.message || 'Could not export course results.', 'err');
+    } finally {
+      setExportingCsv(false);
+    }
+  }
 
   useEffect(() => {
     if (courses.length === 0) return;
@@ -72,19 +93,21 @@ export function LecturerDashboardView() {
     [assignments, now],
   );
 
-  const allSubmissions = useMemo(() => {
-    const rows: SubmissionSummary[] = [];
+  const recentSubmissions = useMemo(() => {
+    const rows: Array<{ sub: SubmissionSummary; assignment: AssignmentSummary }> = [];
     for (const assignment of assignments) {
-      rows.push(...(submissionsByAssignment[assignment.id] ?? []));
+      for (const sub of submissionsByAssignment[assignment.id] ?? []) {
+        rows.push({ sub, assignment });
+      }
     }
-    return rows;
+    return rows.sort((a, b) => {
+      const at = a.sub.submittedAt ? new Date(a.sub.submittedAt).getTime() : 0;
+      const bt = b.sub.submittedAt ? new Date(b.sub.submittedAt).getTime() : 0;
+      if (at !== bt) return bt - at;
+      return b.sub.submissionId - a.sub.submissionId;
+    });
   }, [assignments, submissionsByAssignment]);
 
-  const pending = allSubmissions.filter((s) => s.status === 'QUEUED' || s.status === 'RUNNING');
-  const flagged = allSubmissions
-    .filter((s) => s.status !== 'ACCEPTED' && s.status !== 'QUEUED' && s.status !== 'RUNNING')
-    .sort((a, b) => new Date(b.submittedAt ?? 0).getTime() - new Date(a.submittedAt ?? 0).getTime());
-  const toReview = [...pending, ...flagged];
   const next = openNow[0];
   const nextSubmissions = next ? (submissionsByAssignment[next.id]?.length ?? 0) : 0;
   const totalStudents = Object.values(studentsByCourse).reduce((sum, n) => sum + n, 0);
@@ -161,12 +184,12 @@ export function LecturerDashboardView() {
           <div className="sv">{openNow.length}</div>
           <div className="sl">Published &amp; open</div>
         </div>
-        <div className={toReview.length > 0 ? 'stat hot' : 'stat'}>
+        <div className={recentSubmissions.length > 0 ? 'stat hot' : 'stat'}>
           <span className="si">
             <Terminal size={16} />
           </span>
-          <div className="sv">{toReview.length}</div>
-          <div className="sl">Submissions to review</div>
+          <div className="sv">{recentSubmissions.length}</div>
+          <div className="sl">Total submissions</div>
         </div>
       </div>
 
@@ -176,7 +199,14 @@ export function LecturerDashboardView() {
             <div className="cardhead">
               <h2 className="cardtitle">Draft assignments</h2>
               <span className="spacer" />
-              <span className="mono dim small">{drafts.length}</span>
+              {activeCourse && (
+                <button
+                  className="btn btn-primary btn-sm"
+                  onClick={() => navigate(`/teach/courses/${activeCourse.id}/assignments/new`)}
+                >
+                  + New assignment
+                </button>
+              )}
             </div>
             {drafts.length === 0 ? (
               <Empty icon={<Lamp size={22} />}>
@@ -229,19 +259,29 @@ export function LecturerDashboardView() {
 
           <div className="card">
             <div className="cardhead">
-              <h2 className="cardtitle">Submissions to review</h2>
+              <h2 className="cardtitle">Recent submissions</h2>
               <span className="spacer" />
-              <span className="mono dim small">{toReview.length}</span>
+              {next ? (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => navigate(`/teach/assignments/${next.id}/submissions`)}
+                >
+                  All {next.code} →
+                </button>
+              ) : (
+                <span className="mono dim small">{recentSubmissions.length}</span>
+              )}
             </div>
-            {toReview.length === 0 ? (
+            {recentSubmissions.length === 0 ? (
               <Empty icon={<Terminal size={22} />}>
-                Nothing waiting. Submissions appear here as soon as students send code.
+                Nothing submitted yet. Submissions appear here as soon as students send code.
               </Empty>
             ) : (
               <table className="tbl hoverable">
                 <thead>
                   <tr>
                     <th>Student</th>
+                    <th>Assignment</th>
                     <th className="num">Att.</th>
                     <th>Status</th>
                     <th className="num">Grade</th>
@@ -250,8 +290,12 @@ export function LecturerDashboardView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {toReview.slice(0, 6).map((s) => (
-                    <tr key={s.submissionId}>
+                  {recentSubmissions.slice(0, 6).map(({ sub: s, assignment: a }) => (
+                    <tr
+                      key={s.submissionId}
+                      className="clickable"
+                      onClick={() => navigate(`/teach/submissions/${s.submissionId}`)}
+                    >
                       <td>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
                           <Avatar name={displayName(s.username ?? 'student')} size={26} radius={7} />
@@ -260,6 +304,9 @@ export function LecturerDashboardView() {
                             <div className="mono dim small">@{s.username ?? s.userId}</div>
                           </span>
                         </span>
+                      </td>
+                      <td className="mono small">
+                        <span className="dim">{courseCode(a.courseId)}</span> · {a.code}
                       </td>
                       <td className="num mono dim">#{s.attemptNumber}</td>
                       <td>
@@ -272,7 +319,10 @@ export function LecturerDashboardView() {
                       <td className="num">
                         <button
                           className="btn btn-ghost btn-sm"
-                          onClick={() => navigate(`/teach/submissions/${s.submissionId}`)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/teach/submissions/${s.submissionId}`);
+                          }}
                         >
                           Review
                         </button>
@@ -293,6 +343,40 @@ export function LecturerDashboardView() {
               Quick actions
             </h2>
             <div className="jumplist">
+              <button className="jumpitem" onClick={() => setCreateOpen(true)}>
+                <span className="jn">
+                  <Book size={15} />
+                </span>
+                <span className="jt">
+                  + Create new course
+                  <span className="dim small" style={{ display: 'block' }}>
+                    Start a new course &amp; enroll students
+                  </span>
+                </span>
+                <span className="jr dim">
+                  <ChevronRight />
+                </span>
+              </button>
+              {activeCourse && (
+                <button
+                  className="jumpitem"
+                  onClick={handleExportCourseCsv}
+                  disabled={exportingCsv}
+                >
+                  <span className="jn">
+                    <Terminal size={15} />
+                  </span>
+                  <span className="jt">
+                    {exportingCsv ? `Exporting ${activeCourse.code}…` : `Export ${activeCourse.code} CSV`}
+                    <span className="dim small" style={{ display: 'block' }}>
+                      Download gradebook across assignments
+                    </span>
+                  </span>
+                  <span className="jr dim">
+                    <ChevronRight />
+                  </span>
+                </button>
+              )}
               {next && (
                 <button className="jumpitem" onClick={() => navigate(`/teach/assignments/${next.id}/tests`)}>
                   <span className="jn">
@@ -345,17 +429,34 @@ export function LecturerDashboardView() {
           </div>
 
           <div className="card pad">
-            <h2 className="cardtitle" style={{ marginBottom: '12px' }}>
-              Courses taught
-            </h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <h2 className="cardtitle">Courses taught</h2>
+              <span className="spacer" style={{ marginLeft: 'auto' }} />
+              <button className="btn btn-ghost btn-sm" onClick={() => setCreateOpen(true)}>
+                + New
+              </button>
+            </div>
             {courses.length === 0 ? (
               <p className="dim small">
-                No courses yet. Ask an admin to attach you to a course, or create one through the API.
+                No courses yet. Click "+ New" to create your first course.
               </p>
             ) : (
               <div className="jumplist">
                 {courses.map((c) => (
-                  <button key={c.id} className="jumpitem" onClick={() => navigate(`/teach/courses/${c.id}`)}>
+                  <div
+                    key={c.id}
+                    className="jumpitem"
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => navigate(`/teach/courses/${c.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(`/teach/courses/${c.id}`);
+                      }
+                    }}
+                  >
                     <span className="jn" style={{ borderColor: 'var(--line)', color: 'var(--mut)' }}>
                       <Book size={15} />
                     </span>
@@ -365,10 +466,23 @@ export function LecturerDashboardView() {
                         {studentsByCourse[c.id] ?? 0} students
                       </span>
                     </span>
-                    <span className="jr dim">
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      title={`View ${c.code} leaderboard`}
+                      aria-label={`View ${c.code} leaderboard`}
+                      style={{ marginLeft: 'auto' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/teach/courses/${c.id}?tab=leaderboard`);
+                      }}
+                    >
+                      <Trophy size={15} />
+                    </button>
+                    <span className="dim">
                       <ChevronRight />
                     </span>
-                  </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -378,6 +492,14 @@ export function LecturerDashboardView() {
           </div>
         </div>
       </div>
+      <CreateCourseModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(created) => {
+          reload();
+          navigate(`/teach/courses/${created.id}`);
+        }}
+      />
     </section>
   );
 }

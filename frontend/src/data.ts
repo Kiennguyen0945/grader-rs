@@ -1,4 +1,4 @@
-import { apiRequest } from './api';
+import { apiRequest, downloadCsv } from './api';
 import { displayName, fmtAgo, initialsOf } from './components/SharedUI';
 import { isDemo } from './dev/demo';
 import * as demo from './dev/fixtures';
@@ -13,6 +13,7 @@ import type {
   SubmissionDetail,
   SubmissionSummary,
   TestCase,
+  User,
 } from './types';
 
 /**
@@ -28,6 +29,42 @@ export const data = {
   async courses(): Promise<Course[]> {
     if (isDemo()) return demo.demoCourses;
     return apiRequest<Course[]>('/courses');
+  },
+
+  async createCourse(input: {
+    userId: number;
+    code: string;
+    courseName: string;
+    description?: string;
+  }): Promise<Course> {
+    if (isDemo()) throw new Error('Creating courses requires the live backend.');
+    return apiRequest<Course>('/courses', { method: 'POST', body: input });
+  },
+
+  async updateCourse(
+    courseId: number,
+    patch: { courseName?: string; description?: string },
+  ): Promise<Course> {
+    if (isDemo()) throw new Error('Updating courses requires the live backend.');
+    return apiRequest<Course>(`/courses/${courseId}`, { method: 'PATCH', body: patch });
+  },
+
+  async deleteCourse(courseId: number): Promise<void> {
+    if (isDemo()) throw new Error('Deleting courses requires the live backend.');
+    await apiRequest(`/courses/${courseId}`, { method: 'DELETE' });
+  },
+
+  async enrollMember(courseId: number, userId: number): Promise<CourseMember[]> {
+    if (isDemo()) throw new Error('Enrolling members requires the live backend.');
+    return apiRequest<CourseMember[]>(`/courses/${courseId}/members`, {
+      method: 'POST',
+      body: { userId },
+    });
+  },
+
+  async users(): Promise<User[]> {
+    if (isDemo()) return [];
+    return apiRequest<User[]>('/users');
   },
 
   async course(courseId: number): Promise<Course> {
@@ -147,6 +184,18 @@ export const data = {
         you: Boolean(currentUsername && entry.username === currentUsername),
       };
     });
+  },
+
+  async exportCourseResultsCsv(courseId: number, courseCode?: string): Promise<string> {
+    if (isDemo()) throw new Error('CSV export requires the live backend.');
+    const fallback = `${courseCode || `course_${courseId}`}_results.csv`;
+    return downloadCsv(`/courses/${courseId}/results/export`, fallback);
+  },
+
+  async exportAssignmentResultsCsv(assignmentId: number, code?: string): Promise<string> {
+    if (isDemo()) throw new Error('CSV export requires the live backend.');
+    const fallback = `${code || `assignment_${assignmentId}`}_results.csv`;
+    return downloadCsv(`/assignments/${assignmentId}/results/export`, fallback);
   },
 
   async notifications(): Promise<NotificationItem[]> {

@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
   AsgPill,
   Avatar,
   Countdown,
-  Empty,
   fmtShort,
   GradeCell,
   Lamp,
-  Search,
   Trophy,
 } from '../components/SharedUI';
+import { LeaderboardPanel } from '../components/LeaderboardPanel';
 import { useAuth } from '../state/auth';
 import { useSetCrumb } from '../state/crumb';
 import { data } from '../data';
@@ -18,12 +16,6 @@ import { navigate, useHashQuery } from '../router';
 import type { AssignmentSummary, Course, LeaderboardRow, SubmissionSummary } from '../types';
 
 type CourseTab = 'overview' | 'assignments' | 'leaderboard';
-
-const TREND: Record<string, { cls: string; text: string }> = {
-  up: { cls: 'up', text: '▲1' },
-  down: { cls: 'down', text: '▼1' },
-  same: { cls: 'same', text: '·' },
-};
 
 export function CourseDetailView({ courseId }: { courseId: number }) {
   const { session } = useAuth();
@@ -37,10 +29,7 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
     return t === 'assignments' || t === 'leaderboard' ? t : 'overview';
   });
   const [loading, setLoading] = useState(true);
-  const [boardLoading, setBoardLoading] = useState(false);
   const [error, setError] = useState('');
-  const [boardQuery, setBoardQuery] = useState('');
-  const [boardAssignmentId, setBoardAssignmentId] = useState<number | null>(null);
 
   useSetCrumb(['Courses'], course?.code ?? `Course #${courseId}`);
 
@@ -52,17 +41,14 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
   }, [queryTab]);
 
   useEffect(() => {
-    setBoardAssignmentId(null);
-  }, [courseId]);
-
-  useEffect(() => {
     let alive = true;
     setLoading(true);
     (async () => {
       try {
-        const [c, list] = await Promise.all([
+        const [c, list, lb] = await Promise.all([
           data.course(courseId),
           data.assignments(courseId),
+          data.leaderboard(courseId, session?.username).catch(() => []),
         ]);
         const pairs = await Promise.all(
           list.map(async (a) => [a.id, await data.submissions(a.id).catch(() => [])] as const),
@@ -70,6 +56,7 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
         if (!alive) return;
         setCourse(c);
         setAssignments(list);
+        setBoard(lb);
         setSubmissions(Object.fromEntries(pairs));
         setError('');
       } catch (err: any) {
@@ -82,26 +69,7 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
     return () => {
       alive = false;
     };
-  }, [courseId]);
-
-  useEffect(() => {
-    let alive = true;
-    setBoardLoading(true);
-    data
-      .leaderboard(courseId, session?.username, boardAssignmentId)
-      .then((rows) => {
-        if (alive) setBoard(rows);
-      })
-      .catch(() => {
-        if (alive) setBoard([]);
-      })
-      .finally(() => {
-        if (alive) setBoardLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [courseId, session?.username, boardAssignmentId]);
+  }, [courseId, session?.username]);
 
   const now = Date.now();
   const openAssignments = useMemo(
@@ -112,22 +80,7 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
     [assignments, now],
   );
   const next = openAssignments[0];
-
   const boardRows = board;
-  const nonDraftAssignments = useMemo(
-    () => assignments.filter((a) => a.assignmentStatus !== 'DRAFT'),
-    [assignments],
-  );
-  const selectedBoardAssignment = useMemo(
-    () => nonDraftAssignments.find((a) => a.id === boardAssignmentId) ?? null,
-    [nonDraftAssignments, boardAssignmentId],
-  );
-
-  const filteredBoard = boardRows.filter((row) => {
-    const q = boardQuery.trim().toLowerCase();
-    if (!q) return true;
-    return `${row.name} ${row.username}`.toLowerCase().includes(q);
-  });
 
   if (loading) {
     return (
@@ -364,142 +317,12 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
       )}
 
       {tab === 'leaderboard' && (
-        <>
-          <div className="toolbar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-              <span className="livedot" />
-              <b style={{ fontFamily: 'var(--disp)', fontSize: '15px' }}>Live leaderboard</b>
-              <span className="dim small">
-                {boardLoading
-                  ? 'loading…'
-                  : selectedBoardAssignment
-                    ? `filtered to ${selectedBoardAssignment.code}`
-                    : 'updates as submissions are judged'}
-              </span>
-            </div>
-            <span className="spacer" />
-            <select
-              className="mini"
-              aria-label="Filter leaderboard by assignment"
-              value={boardAssignmentId ?? ''}
-              onChange={(e) => setBoardAssignmentId(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">All assignments</option>
-              {nonDraftAssignments.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.code} — {a.title}
-                </option>
-              ))}
-            </select>
-            <div className="searchbox" style={{ width: '230px' }}>
-              <Search />
-              <input
-                id="lb-q"
-                placeholder="Search student…"
-                value={boardQuery}
-                onChange={(e) => setBoardQuery(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {boardRows.length >= 3 && (
-            <div className="podiumrow">
-              {[boardRows[1], boardRows[0], boardRows[2]].map((row) => (
-                <div key={row.username} className={`podium p${row.rank} ${row.you ? 'you' : ''}`}>
-                  <div className="prank">{row.rank}</div>
-                  <Avatar name={row.name} size={52} radius={14} />
-                  <div className="pname">{row.name}</div>
-                  <div className="puser">{row.username}</div>
-                  <div className="pscore">{row.score.toFixed(1)}</div>
-                  <div className="pmeta">
-                    <span>
-                      {row.trend ? (
-                        <span className={`trend ${TREND[row.trend].cls}`}>{TREND[row.trend].text}</span>
-                      ) : (
-                        `${row.attempts ?? 0} attempts`
-                      )}
-                    </span>
-                    <span>
-                      {row.testsPassed ?? '—'}/{row.testsTotal ?? '—'} tests
-                    </span>
-                    <span>{row.lastActive ?? '—'}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="card">
-            <table className="tbl hoverable">
-              <thead>
-                <tr>
-                  <th style={{ width: '52px' }}>Rank</th>
-                  <th>Student</th>
-                  <th className="num">Tests passed</th>
-                  <th className="num">Attempts</th>
-                  <th>Last active</th>
-                  <th className="num">Best score</th>
-                </tr>
-              </thead>
-              <tbody id="lb-rows">
-                {filteredBoard.length === 0 ? (
-                  <tr>
-                    <td colSpan={6}>
-                      <Empty icon={<Search size={15} />}>No students match your search.</Empty>
-                    </td>
-                  </tr>
-                ) : (
-                  filteredBoard.map((row) => (
-                    <tr
-                      key={`${row.rank}-${row.username}`}
-                      className={
-                        [row.you ? 'lb-you' : '', row.rank === 1 ? 'lb-top1' : '']
-                          .filter(Boolean)
-                          .join(' ') || undefined
-                      }
-                    >
-                      <td>
-                        <span
-                          className="dispnum"
-                          style={{
-                            fontSize: '16px',
-                            color: row.you ? 'var(--accent-text)' : row.rank <= 3 ? 'var(--ink)' : 'var(--dim)',
-                          }}
-                        >
-                          {row.rank}
-                        </span>
-                      </td>
-                      <td>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <Avatar name={row.name} size={28} radius={8} />
-                          <span>
-                            <b>{row.name}</b>
-                            {row.you && <span className="dim small"> (you)</span>}
-                            <div className="mono dim small">{row.username}</div>
-                          </span>
-                        </span>
-                      </td>
-                      <td className="num mono">
-                        {row.testsPassed ?? '—'}/{row.testsTotal ?? '—'}
-                      </td>
-                      <td className="num mono dim">{row.attempts ?? '—'}</td>
-                      <td className="mut small">{row.lastActive ?? '—'}</td>
-                      <td className="num">
-                        <span className="lb-scorecell">{row.score.toFixed(1)}</span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-          <p className="dim small" style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <ArrowRight size={15} />{' '}
-            {selectedBoardAssignment
-              ? `Best score per student for ${selectedBoardAssignment.code}. Ties break by earlier achievement, then fewest attempts.`
-              : 'Best score per student, across closed and published assignments. Ties break by earlier achievement, then fewest attempts.'}
-          </p>
-        </>
+        <LeaderboardPanel
+          courseId={courseId}
+          assignments={assignments}
+          currentUsername={session?.username}
+          onRowsLoaded={setBoard}
+        />
       )}
 
 
