@@ -43,10 +43,12 @@ public class CourseController {
         return courseService.getMembers(id);
     }
 
-    /** Live course leaderboard across all non-DRAFT assignments. */
+    /** Live course leaderboard across all non-DRAFT assignments, or filtered to one assignment. */
     @GetMapping("/{courseId}/leaderboard")
-    public CourseLeaderboardService.LeaderboardResponseDto getCourseLeaderboard(@PathVariable Long courseId) {
-        return courseLeaderboardService.getCourseLeaderboard(courseId);
+    public CourseLeaderboardService.LeaderboardResponseDto getCourseLeaderboard(
+            @PathVariable Long courseId,
+            @RequestParam(required = false) Long assignmentId) {
+        return courseLeaderboardService.getCourseLeaderboard(courseId, assignmentId);
     }
 
     /** Adds a student to the course; returns the updated member list. */

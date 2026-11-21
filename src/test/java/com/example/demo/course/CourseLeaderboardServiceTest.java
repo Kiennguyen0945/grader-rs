@@ -158,6 +158,60 @@ class CourseLeaderboardServiceTest {
         assertNull(result.entries().get(3).lastActiveAt());
     }
 
+    @Test
+    void getCourseLeaderboard_filteredBySingleAssignment_returnsOnlyThatAssignment() {
+        Course course = new Course("CS201", "Data Structures", "Desc");
+        ReflectionTestUtils.setField(course, "id", 1L);
+
+        User lecturer = createUser(1L, "dr.lan", User.Role.LECTURER);
+        User alice = createUser(2L, "alice", User.Role.STUDENT);
+        Assignment lab1 = createAssignment(10L, course, lecturer, "LAB1", Assignment.AssignmentStatus.PUBLISHED);
+
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
+        when(courseUserRepository.findByCourseId(1L)).thenReturn(List.of(new CourseUser(course, alice)));
+        when(assignmentRepository.findById(10L)).thenReturn(Optional.of(lab1));
+        when(testRepository.countTestsByAssignmentIds(List.of(10L))).thenReturn(List.<Object[]>of(
+                new Object[] { 10L, 5L }
+        ));
+
+        LocalDateTime t1 = LocalDateTime.of(2026, 11, 20, 10, 0);
+        Submission a1 = createSubmission(101L, lab1, alice, Submission.Status.ACCEPTED, 10.0, 1);
+        GradingRun rA1 = createRun(1001L, a1, t1);
+
+        when(submissionRepository.findByAssignmentIdIn(List.of(10L))).thenReturn(List.of(a1));
+        when(gradingRunRepository.findBySubmission_IdIn(List.of(101L))).thenReturn(List.of(rA1));
+        when(submissionTestRepository.countPassedByGradingRunIds(List.of(1001L))).thenReturn(List.<Object[]>of(
+                new Object[] { 1001L, 5L }
+        ));
+
+        CourseLeaderboardService.LeaderboardResponseDto result = leaderboardService.getCourseLeaderboard(1L, 10L);
+
+        assertEquals(10L, result.assignmentId());
+        assertEquals("LAB1", result.assignmentCode());
+        assertEquals(1, result.totalAssignments());
+        assertEquals(5L, result.totalTests());
+        assertEquals(10.0, result.entries().get(0).bestScore());
+    }
+
+    @Test
+    void getCourseLeaderboard_filteredByDraftAssignment_throwsNotFound() {
+        Course course = new Course("CS201", "Data Structures", "Desc");
+        ReflectionTestUtils.setField(course, "id", 1L);
+
+        User lecturer = createUser(1L, "dr.lan", User.Role.LECTURER);
+        Assignment draft = createAssignment(12L, course, lecturer, "DRAFT1", Assignment.AssignmentStatus.DRAFT);
+
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
+        when(courseUserRepository.findByCourseId(1L)).thenReturn(List.of());
+        when(assignmentRepository.findById(12L)).thenReturn(Optional.of(draft));
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> leaderboardService.getCourseLeaderboard(1L, 12L)
+        );
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
     private User createUser(Long id, String username, User.Role role) {
         User user = new User(username, role, User.Status.ACTIVE, "pw");
         ReflectionTestUtils.setField(user, "id", id);

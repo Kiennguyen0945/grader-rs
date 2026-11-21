@@ -164,6 +164,8 @@ export interface CourseLeaderboardResponse {
   courseId: number;
   courseCode: string;
   courseName: string;
+  assignmentId?: number | null;
+  assignmentCode?: string | null;
   totalAssignments: number;
   totalTests: number;
   entries: CourseLeaderboardEntry[];

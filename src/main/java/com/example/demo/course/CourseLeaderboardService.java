@@ -53,13 +53,19 @@ public class CourseLeaderboardService {
         this.testRepository = testRepository;
     }
 
+    @Transactional(readOnly = true)
+    public LeaderboardResponseDto getCourseLeaderboard(Long courseId) {
+        return getCourseLeaderboard(courseId, null);
+    }
+
     /**
-     * Computes the live leaderboard for a course across all non-DRAFT assignments.
+     * Computes the live leaderboard for a course across all non-DRAFT assignments,
+     * or for a single non-DRAFT assignment when {@code assignmentId} is provided.
      * Includes every enrolled STUDENT (even with 0 submissions) and ranks by:
      * 1) highest bestScore (DESC), 2) earliest achievement timestamp (ASC), 3) fewest attempts (ASC).
      */
     @Transactional(readOnly = true)
-    public LeaderboardResponseDto getCourseLeaderboard(Long courseId) {
+    public LeaderboardResponseDto getCourseLeaderboard(Long courseId, Long assignmentId) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found."));
 
@@ -68,10 +74,26 @@ public class CourseLeaderboardService {
                 .filter(user -> user.getRole() == User.Role.STUDENT)
                 .toList();
 
-        List<Assignment> assignments = assignmentRepository.findByCourseIdAndAssignmentStatusNot(
-                courseId,
-                Assignment.AssignmentStatus.DRAFT
-        );
+        List<Assignment> assignments;
+        Long filteredAssignmentId = null;
+        String filteredAssignmentCode = null;
+        if (assignmentId != null) {
+            Assignment assignment = assignmentRepository.findById(assignmentId)
+                    .filter(a -> a.getCourse().getId().equals(courseId))
+                    .filter(a -> a.getAssignmentStatus() != Assignment.AssignmentStatus.DRAFT)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Assignment not found in this course."
+                    ));
+            assignments = List.of(assignment);
+            filteredAssignmentId = assignment.getId();
+            filteredAssignmentCode = assignment.getCode();
+        } else {
+            assignments = assignmentRepository.findByCourseIdAndAssignmentStatusNot(
+                    courseId,
+                    Assignment.AssignmentStatus.DRAFT
+            );
+        }
 
         if (assignments.isEmpty() || enrolledStudents.isEmpty()) {
             List<LeaderboardEntryDto> emptyEntries = buildEmptyEntries(enrolledStudents, assignments.size());
@@ -79,6 +101,8 @@ public class CourseLeaderboardService {
                     course.getId(),
                     course.getCode(),
                     course.getCourseName(),
+                    filteredAssignmentId,
+                    filteredAssignmentCode,
                     assignments.size(),
                     0L,
                     emptyEntries
@@ -127,6 +151,8 @@ public class CourseLeaderboardService {
                 course.getId(),
                 course.getCode(),
                 course.getCourseName(),
+                filteredAssignmentId,
+                filteredAssignmentCode,
                 assignments.size(),
                 totalTests,
                 entries
@@ -363,6 +389,8 @@ public class CourseLeaderboardService {
             Long courseId,
             String courseCode,
             String courseName,
+            Long assignmentId,
+            String assignmentCode,
             int totalAssignments,
             long totalTests,
             List<LeaderboardEntryDto> entries) {}

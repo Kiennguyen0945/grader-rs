@@ -37,8 +37,10 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
     return t === 'assignments' || t === 'leaderboard' ? t : 'overview';
   });
   const [loading, setLoading] = useState(true);
+  const [boardLoading, setBoardLoading] = useState(false);
   const [error, setError] = useState('');
   const [boardQuery, setBoardQuery] = useState('');
+  const [boardAssignmentId, setBoardAssignmentId] = useState<number | null>(null);
 
   useSetCrumb(['Courses'], course?.code ?? `Course #${courseId}`);
 
@@ -50,14 +52,17 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
   }, [queryTab]);
 
   useEffect(() => {
+    setBoardAssignmentId(null);
+  }, [courseId]);
+
+  useEffect(() => {
     let alive = true;
     setLoading(true);
     (async () => {
       try {
-        const [c, list, lb] = await Promise.all([
+        const [c, list] = await Promise.all([
           data.course(courseId),
           data.assignments(courseId),
-          data.leaderboard(courseId, session?.username),
         ]);
         const pairs = await Promise.all(
           list.map(async (a) => [a.id, await data.submissions(a.id).catch(() => [])] as const),
@@ -65,7 +70,6 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
         if (!alive) return;
         setCourse(c);
         setAssignments(list);
-        setBoard(lb);
         setSubmissions(Object.fromEntries(pairs));
         setError('');
       } catch (err: any) {
@@ -78,7 +82,26 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
     return () => {
       alive = false;
     };
-  }, [courseId, session?.username]);
+  }, [courseId]);
+
+  useEffect(() => {
+    let alive = true;
+    setBoardLoading(true);
+    data
+      .leaderboard(courseId, session?.username, boardAssignmentId)
+      .then((rows) => {
+        if (alive) setBoard(rows);
+      })
+      .catch(() => {
+        if (alive) setBoard([]);
+      })
+      .finally(() => {
+        if (alive) setBoardLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [courseId, session?.username, boardAssignmentId]);
 
   const now = Date.now();
   const openAssignments = useMemo(
@@ -91,6 +114,14 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
   const next = openAssignments[0];
 
   const boardRows = board;
+  const nonDraftAssignments = useMemo(
+    () => assignments.filter((a) => a.assignmentStatus !== 'DRAFT'),
+    [assignments],
+  );
+  const selectedBoardAssignment = useMemo(
+    () => nonDraftAssignments.find((a) => a.id === boardAssignmentId) ?? null,
+    [nonDraftAssignments, boardAssignmentId],
+  );
 
   const filteredBoard = boardRows.filter((row) => {
     const q = boardQuery.trim().toLowerCase();
@@ -338,9 +369,28 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
               <span className="livedot" />
               <b style={{ fontFamily: 'var(--disp)', fontSize: '15px' }}>Live leaderboard</b>
-              <span className="dim small">updates as submissions are judged</span>
+              <span className="dim small">
+                {boardLoading
+                  ? 'loading…'
+                  : selectedBoardAssignment
+                    ? `filtered to ${selectedBoardAssignment.code}`
+                    : 'updates as submissions are judged'}
+              </span>
             </div>
             <span className="spacer" />
+            <select
+              className="mini"
+              aria-label="Filter leaderboard by assignment"
+              value={boardAssignmentId ?? ''}
+              onChange={(e) => setBoardAssignmentId(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">All assignments</option>
+              {nonDraftAssignments.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.title}
+                </option>
+              ))}
+            </select>
             <div className="searchbox" style={{ width: '230px' }}>
               <Search />
               <input
@@ -444,8 +494,10 @@ export function CourseDetailView({ courseId }: { courseId: number }) {
             </table>
           </div>
           <p className="dim small" style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <ArrowRight size={15} /> Best score per student, across closed and published assignments. Ties break by
-            earlier achievement, then fewest attempts.
+            <ArrowRight size={15} />{' '}
+            {selectedBoardAssignment
+              ? `Best score per student for ${selectedBoardAssignment.code}. Ties break by earlier achievement, then fewest attempts.`
+              : 'Best score per student, across closed and published assignments. Ties break by earlier achievement, then fewest attempts.'}
           </p>
         </>
       )}

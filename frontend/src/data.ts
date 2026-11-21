@@ -121,10 +121,15 @@ export const data = {
     await apiRequest(`/assignments/${assignmentId}`, { method: 'DELETE' });
   },
 
-  async leaderboard(courseId?: number, currentUsername?: string): Promise<LeaderboardRow[]> {
+  async leaderboard(
+    courseId?: number,
+    currentUsername?: string,
+    assignmentId?: number | null,
+  ): Promise<LeaderboardRow[]> {
     if (isDemo()) return demo.demoLeaderboard;
     if (!courseId) return [];
-    const res = await apiRequest<CourseLeaderboardResponse>(`/courses/${courseId}/leaderboard`);
+    const qs = assignmentId != null ? `?assignmentId=${assignmentId}` : '';
+    const res = await apiRequest<CourseLeaderboardResponse>(`/courses/${courseId}/leaderboard${qs}`);
     return res.entries.map((entry) => {
       const name = displayName(entry.username);
       return {

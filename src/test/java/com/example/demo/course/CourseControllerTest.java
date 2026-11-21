@@ -111,9 +111,9 @@ class CourseControllerTest {
                 1, 10L, "minh.tran", 9.6, 21L, 23L, 2, 2, 4, null, null
         );
         CourseLeaderboardService.LeaderboardResponseDto response = new CourseLeaderboardService.LeaderboardResponseDto(
-                courseId, "CS201", "Data Structures", 2, 23L, List.of(entry)
+                courseId, "CS201", "Data Structures", null, null, 2, 23L, List.of(entry)
         );
-        when(courseLeaderboardService.getCourseLeaderboard(courseId)).thenReturn(response);
+        when(courseLeaderboardService.getCourseLeaderboard(courseId, null)).thenReturn(response);
 
         mockMvc.perform(get("/api/courses/" + courseId + "/leaderboard"))
                 .andExpect(status().isOk())
@@ -124,9 +124,28 @@ class CourseControllerTest {
     }
 
     @Test
+    void getCourseLeaderboard_withAssignmentId_passesFilter() throws Exception {
+        Long courseId = 1L;
+        Long assignmentId = 10L;
+        CourseLeaderboardService.LeaderboardEntryDto entry = new CourseLeaderboardService.LeaderboardEntryDto(
+                1, 10L, "minh.tran", 10.0, 5L, 5L, 1, 1, 1, null, null
+        );
+        CourseLeaderboardService.LeaderboardResponseDto response = new CourseLeaderboardService.LeaderboardResponseDto(
+                courseId, "CS201", "Data Structures", assignmentId, "LAB1", 1, 5L, List.of(entry)
+        );
+        when(courseLeaderboardService.getCourseLeaderboard(courseId, assignmentId)).thenReturn(response);
+
+        mockMvc.perform(get("/api/courses/" + courseId + "/leaderboard").param("assignmentId", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignmentId").value(10))
+                .andExpect(jsonPath("$.assignmentCode").value("LAB1"))
+                .andExpect(jsonPath("$.entries[0].bestScore").value(10.0));
+    }
+
+    @Test
     void getCourseLeaderboard_missingCourse_returnsNotFound() throws Exception {
         Long courseId = 999L;
-        when(courseLeaderboardService.getCourseLeaderboard(courseId))
+        when(courseLeaderboardService.getCourseLeaderboard(courseId, null))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found."));
 
         mockMvc.perform(get("/api/courses/" + courseId + "/leaderboard"))
