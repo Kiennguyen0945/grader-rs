@@ -184,7 +184,8 @@ public class SubmissionService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to submission.");
         }
 
-        Long latestGradingRunId = submissionTestRepository.findMaxGradingRunIdBySubmissionId(submissionId);
+        GradingRun latestRun = gradingRunRepository.findTopBySubmission_IdOrderByIdDesc(submissionId).orElse(null);
+        Long latestGradingRunId = latestRun != null ? latestRun.getId() : null;
 
         List<SubmissionTest> runTests = latestGradingRunId != null
             ? submissionTestRepository.findByGradingRun_Submission_IdAndGradingRun_Id(submissionId, latestGradingRunId)
@@ -209,9 +210,7 @@ public class SubmissionService {
             .map(SubmissionTestResultDto::fromEntity)
             .toList();
 
-        LocalDateTime submittedAt = latestGradingRunId != null
-            ? gradingRunRepository.findById(latestGradingRunId).map(GradingRun::getCreatedAt).orElse(null)
-            : null;
+        LocalDateTime submittedAt = latestRun != null ? latestRun.getCreatedAt() : null;
 
         return new SubmissionDetailResponseDto(
             submission.getId(),

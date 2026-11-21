@@ -273,7 +273,7 @@ export function DashboardView() {
                     <tr
                       key={s.submissionId}
                       className="clickable"
-                      onClick={() => navigate(`/assignments/${s.assignmentId}`)}
+                      onClick={() => navigate(`/assignments/${s.assignmentId}?submission=${s.submissionId}`)}
                     >
                       <td>
                         {s.assignment ? `${s.assignment.code}: ${s.assignment.title}` : `Assignment #${s.assignmentId}`}
@@ -291,7 +291,7 @@ export function DashboardView() {
                           className="btn btn-ghost btn-sm"
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`/assignments/${s.assignmentId}`);
+                            navigate(`/assignments/${s.assignmentId}?submission=${s.submissionId}`);
                           }}
                         >
                           View

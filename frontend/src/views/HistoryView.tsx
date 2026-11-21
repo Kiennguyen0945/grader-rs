@@ -1,19 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Empty, fmtAgo, GradeCell, ListIcon, Search, SubPill, subStatusLabel, Terminal } from '../components/SharedUI';
+import {
+  ALL_SUBMISSION_STATUSES,
+  Empty,
+  fmtAgo,
+  GradeCell,
+  ListIcon,
+  Search,
+  SubPill,
+  subStatusLabel,
+  Terminal,
+} from '../components/SharedUI';
 import { useOverview } from '../hooks/useOverview';
 import { useSetCrumb } from '../state/crumb';
 import { navigate } from '../router';
-import type { SubmissionStatus } from '../types';
 
-const STATUSES: SubmissionStatus[] = [
-  'QUEUED',
-  'RUNNING',
-  'ACCEPTED',
-  'WRONG_ANSWER',
-  'COMPILE_ERROR',
-  'TIME_LIMIT_EXCEEDED',
-  'MEMORY_LIMIT_EXCEEDED',
-];
+const STATUSES = ALL_SUBMISSION_STATUSES;
 
 export function HistoryView() {
   const { loading, error, courses, assignments, submissionsByAssignment, reload } = useOverview();
@@ -116,7 +117,7 @@ export function HistoryView() {
               <tr
                 key={sub.submissionId}
                 className="clickable"
-                onClick={() => navigate(`/assignments/${assignment.id}`)}
+                onClick={() => navigate(`/assignments/${assignment.id}?submission=${sub.submissionId}`)}
               >
                 <td>
                   <b>
@@ -137,7 +138,7 @@ export function HistoryView() {
                     className="btn btn-ghost btn-sm"
                     onClick={(e) => {
                       e.stopPropagation();
-                      navigate(`/assignments/${assignment.id}`);
+                      navigate(`/assignments/${assignment.id}?submission=${sub.submissionId}`);
                     }}
                   >
                     Open in workspace

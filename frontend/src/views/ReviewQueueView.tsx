@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ALL_SUBMISSION_STATUSES,
   Avatar,
   Countdown,
   Empty,
@@ -18,17 +19,7 @@ import { data } from '../data';
 import { navigate } from '../router';
 import type { AssignmentDetail, SubmissionStatus, SubmissionSummary } from '../types';
 
-const STATUSES: SubmissionStatus[] = [
-  'QUEUED',
-  'RUNNING',
-  'ACCEPTED',
-  'WRONG_ANSWER',
-  'COMPILE_ERROR',
-  'TIME_LIMIT_EXCEEDED',
-  'MEMORY_LIMIT_EXCEEDED',
-  'RUNTIME_ERROR',
-  'SYSTEM_ERROR',
-];
+const STATUSES = ALL_SUBMISSION_STATUSES;
 
 export function ReviewQueueView({ assignmentId }: { assignmentId: number }) {
   const [assignment, setAssignment] = useState<AssignmentDetail | null>(null);

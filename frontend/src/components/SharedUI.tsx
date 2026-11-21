@@ -158,6 +158,20 @@ export const Terminal = ({ size = 15 }: IconProps) => (
  * Status maps (prototype pills / banners)
  * ------------------------------------------------------------------------- */
 
+export const ALL_SUBMISSION_STATUSES: SubmissionStatus[] = [
+  'QUEUED',
+  'RUNNING',
+  'ACCEPTED',
+  'WRONG_ANSWER',
+  'COMPILE_ERROR',
+  'TIME_LIMIT_EXCEEDED',
+  'MEMORY_LIMIT_EXCEEDED',
+  'RUNTIME_ERROR',
+  'OUTPUT_LIMIT_EXCEEDED',
+  'SYSTEM_ERROR',
+  'NOT_RUN',
+];
+
 const SUB_STATUS_CLASS: Record<SubmissionStatus, string> = {
   QUEUED: 'st-queued',
   RUNNING: 'st-run',
@@ -169,7 +183,7 @@ const SUB_STATUS_CLASS: Record<SubmissionStatus, string> = {
   RUNTIME_ERROR: 'st-rte',
   SYSTEM_ERROR: 'st-sys',
   NOT_RUN: 'st-queued',
-  OUTPUT_LIMIT_EXCEEDED: 'st-err',
+  OUTPUT_LIMIT_EXCEEDED: 'st-ole',
 };
 
 const SUB_STATUS_LABEL: Record<SubmissionStatus, string> = {
@@ -263,13 +277,17 @@ export function bannerFor(
     case 'MEMORY_LIMIT_EXCEEDED':
       return { cls: 'b-mle', title: 'MEMORY LIMIT EXCEEDED', text: `Execution exceeded the ${memory} memory limit.`, icon: 'clock' };
     case 'RUNTIME_ERROR':
-      return { cls: 'b-err', title: 'RUNTIME ERROR', text: 'Your program exited with a non-zero status.', icon: 'eye' };
+      return { cls: 'b-rte', title: 'RUNTIME ERROR', text: 'Your program exited with a non-zero status.', icon: 'eye' };
+    case 'OUTPUT_LIMIT_EXCEEDED':
+      return { cls: 'b-ole', title: 'OUTPUT LIMIT EXCEEDED', text: 'Your program produced more output than allowed.', icon: 'eye' };
     case 'SYSTEM_ERROR':
-      return { cls: 'b-err', title: 'SYSTEM ERROR', text: 'The judge could not run this submission. Try resubmitting.', icon: 'eye' };
+      return { cls: 'b-sys', title: 'SYSTEM ERROR', text: 'The judge could not run this submission. Try resubmitting.', icon: 'eye' };
     case 'WRONG_ANSWER':
       return { cls: 'b-err', title: 'WRONG ANSWER', text: 'Output differed from the expected output.', icon: 'eye' };
-    default:
+    case 'NOT_RUN':
       return { cls: 'b-q', title: 'NOT RUN', text: 'This submission was not judged.', icon: 'clock' };
+    default:
+      return { cls: 'b-q', title: String(status).replace(/_/g, ' '), text: 'Submission status updated.', icon: 'clock' };
   }
 }
 

@@ -22,6 +22,7 @@ import {
 } from '../components/SharedUI';
 import { useToast } from '../components/Toasts';
 import { useSetCrumb } from '../state/crumb';
+import { useHashQuery } from '../router';
 import { data } from '../data';
 import type {
   AssignmentDetail,
@@ -77,6 +78,9 @@ function readDraft(assignmentId: number, lang: ProgrammingLanguage): string | nu
 
 export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const { push } = useToast();
+  const query = useHashQuery();
+  const requestedSubParam = query.get('submission');
+  const requestedSubId = requestedSubParam ? Number(requestedSubParam) : null;
   const [assignment, setAssignment] = useState<AssignmentDetail | null>(null);
   const [courseCode, setCourseCode] = useState('');
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
@@ -97,6 +101,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
 
   const pollRef = useRef<number | null>(null);
   const aliveRef = useRef(true);
+  const activeIdRef = useRef<number | null>(null);
   const splitRef = useRef<HTMLDivElement | null>(null);
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -113,19 +118,20 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const pollOnce = async (submissionId: number) => {
     try {
       const next = await data.submission(submissionId);
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || activeIdRef.current !== submissionId) return;
       setDetail(next);
       setSubmissions((prev) =>
         prev.map((s) => (s.submissionId === submissionId ? { ...s, status: next.status, grade: next.grade } : s)),
       );
       if (isTerminal(next.status)) stopPolling();
     } catch {
-      stopPolling();
+      if (activeIdRef.current === submissionId) stopPolling();
     }
   };
 
   const startPolling = (submissionId: number) => {
     stopPolling();
+    activeIdRef.current = submissionId;
     pollOnce(submissionId);
     pollRef.current = window.setInterval(() => pollOnce(submissionId), 1400);
   };
@@ -136,7 +142,10 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
     (async () => {
       try {
         const loaded = await data.assignment(assignmentId);
-        const subs = await data.submissions(assignmentId);
+        const rawSubs = await data.submissions(assignmentId);
+        const subs = [...rawSubs].sort(
+          (a, b) => a.attemptNumber - b.attemptNumber || a.submissionId - b.submissionId,
+        );
         if (!aliveRef.current) return;
         setAssignment(loaded);
         setSubmissions(subs);
@@ -147,23 +156,32 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
 
         const allowed = loaded.allowedLanguages && loaded.allowedLanguages.length > 0 ? loaded.allowedLanguages : ['JAVA'];
         const latest = subs.length > 0 ? subs[subs.length - 1] : null;
+        const target =
+          (requestedSubId && Number.isFinite(requestedSubId)
+            ? subs.find((s) => s.submissionId === requestedSubId)
+            : null) ?? latest;
         const initialLang =
-          latest?.programmingLanguage && allowed.includes(latest.programmingLanguage)
-            ? latest.programmingLanguage
+          target?.programmingLanguage && allowed.includes(target.programmingLanguage)
+            ? target.programmingLanguage
             : allowed[0];
         setLanguage(initialLang);
 
         const draft = readDraft(assignmentId, initialLang);
-        const latestMatchingCode =
-          latest && (!latest.programmingLanguage || latest.programmingLanguage === initialLang)
-            ? latest.sourceCode
+        const targetMatchingCode =
+          target && (!target.programmingLanguage || target.programmingLanguage === initialLang)
+            ? target.sourceCode
             : undefined;
-        setCode(draft ?? latestMatchingCode ?? templateFor(initialLang));
-        if (latest) {
-          setActiveId(latest.submissionId);
+        setCode(draft ?? targetMatchingCode ?? templateFor(initialLang));
+        if (target) {
+          setActiveId(target.submissionId);
+          setDetail(null);
           setDockOpen(true);
           setDockTab('result');
-          startPolling(latest.submissionId);
+          startPolling(target.submissionId);
+        } else {
+          activeIdRef.current = null;
+          setActiveId(null);
+          setDetail(null);
         }
       } catch (err: any) {
         push(err?.message || 'Could not open this assignment.', 'err');
@@ -177,6 +195,16 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId]);
+
+  useEffect(() => {
+    if (!requestedSubId || !Number.isFinite(requestedSubId) || submissions.length === 0) return;
+    if (activeIdRef.current === requestedSubId) return;
+    const match = submissions.find((s) => s.submissionId === requestedSubId);
+    if (match) {
+      openSubmission(match);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedSubId, submissions]);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -281,6 +309,8 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
 
   function openSubmission(s: SubmissionSummary) {
     setActiveId(s.submissionId);
+    setDetail(null);
+    setOpenTest(null);
     setDockOpen(true);
     setDockTab('result');
     setWsView('result');
@@ -476,12 +506,18 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                     No attempts yet — submit to see verdicts here.
                   </Empty>
                 ) : (
-                  submissions.map((s) => (
+                  [...submissions].reverse().map((s) => (
                     <button
                       key={s.submissionId}
                       className="ws-testrow"
                       onClick={() => openSubmission(s)}
-                      style={{ borderBottom: '1px solid var(--line-soft)' }}
+                      style={{
+                        borderBottom: '1px solid var(--line-soft)',
+                        background:
+                          activeId === s.submissionId
+                            ? 'color-mix(in srgb, var(--amber) 10%, transparent)'
+                            : undefined,
+                      }}
                     >
                       <span className="idx">#{s.attemptNumber}</span>
                       <span className="nm">
@@ -633,16 +669,48 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
 
                   <div className="timeline">
                     {[
-                      { label: 'Queued', done: true },
-                      { label: 'Running', done: activeStatus !== 'QUEUED' },
-                      { label: 'Completed', done: isTerminal(activeStatus) },
+                      {
+                        label: 'Queued',
+                        state: activeStatus === 'QUEUED' ? 'now' : 'done',
+                      },
+                      {
+                        label: 'Running',
+                        state:
+                          activeStatus === 'RUNNING'
+                            ? 'now'
+                            : activeStatus === 'QUEUED'
+                              ? 'pending'
+                              : 'done',
+                      },
+                      {
+                        label:
+                          activeStatus === 'SYSTEM_ERROR'
+                            ? 'Failed'
+                            : activeStatus === 'NOT_RUN'
+                              ? 'Not run'
+                              : 'Completed',
+                        state:
+                          activeStatus === 'SYSTEM_ERROR'
+                            ? 'fail'
+                            : activeStatus === 'NOT_RUN' || !isTerminal(activeStatus)
+                              ? 'pending'
+                              : 'done',
+                      },
                     ].map((step, i, all) => (
                       <React.Fragment key={step.label}>
-                        <div className={step.done ? 'tstep done' : 'tstep'}>
-                          <span className="tdot">{step.done ? <Check /> : null}</span>
+                        <div className={`tstep ${step.state === 'pending' ? '' : step.state}`.trim()}>
+                          <span className="tdot">
+                            {step.state === 'done' ? <Check /> : step.state === 'fail' ? '!' : null}
+                          </span>
                           <span className="tl">{step.label}</span>
                         </div>
-                        {i < all.length - 1 && <div className={all[i + 1].done ? 'tline done' : 'tline'} />}
+                        {i < all.length - 1 && (
+                          <div
+                            className={
+                              all[i + 1].state === 'done' || all[i + 1].state === 'fail' ? 'tline done' : 'tline'
+                            }
+                          />
+                        )}
                       </React.Fragment>
                     ))}
                   </div>
