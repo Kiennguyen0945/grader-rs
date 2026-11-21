@@ -9,4 +9,5 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Submission> findByAssignmentIdAndUserId(Long assignmentId, Long userId);
     /** Lecturer view: every submission for the assignment, newest first. */
     List<Submission> findByAssignmentIdOrderByIdDesc(Long assignmentId);
+    List<Submission> findByAssignmentIdIn(List<Long> assignmentIds);
 }

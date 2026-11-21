@@ -16,6 +16,7 @@ public interface GradingRunRepository extends JpaRepository<GradingRun, Long> {
 
     /** Submission-time source: the earliest grading run created for each submission. */
     List<GradingRun> findBySubmission_Assignment_Id(Long assignmentId);
+    List<GradingRun> findBySubmission_IdIn(List<Long> submissionIds);
 
     @Query("""
         SELECT gr

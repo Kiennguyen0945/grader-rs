@@ -17,8 +17,12 @@ import java.util.List;
 @RequestMapping("/api/courses")
 public class CourseController {
     private final CourseService courseService;
-    public CourseController(CourseService courseService){
+    private final CourseLeaderboardService courseLeaderboardService;
+    public CourseController(
+            CourseService courseService,
+            CourseLeaderboardService courseLeaderboardService){
         this.courseService = courseService;
+        this.courseLeaderboardService = courseLeaderboardService;
     }
     @GetMapping
     public List<CourseService.CourseResponseDto> getCourses(@AuthenticationPrincipal CustomUserPrincipal principal) {
@@ -37,6 +41,12 @@ public class CourseController {
     @GetMapping("/{id}/members")
     public List<CourseService.MemberResponseDto> getCourseMembers(@PathVariable Long id) {
         return courseService.getMembers(id);
+    }
+
+    /** Live course leaderboard across all non-DRAFT assignments. */
+    @GetMapping("/{courseId}/leaderboard")
+    public CourseLeaderboardService.LeaderboardResponseDto getCourseLeaderboard(@PathVariable Long courseId) {
+        return courseLeaderboardService.getCourseLeaderboard(courseId);
     }
 
     /** Adds a student to the course; returns the updated member list. */

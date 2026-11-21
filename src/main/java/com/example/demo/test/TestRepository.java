@@ -17,5 +17,8 @@ public interface TestRepository extends JpaRepository<Test, Long> {
     /** Next display order; max+1 so deletions never collide with uk_test_assignment_order. */
     @Query("select coalesce(max(t.displayOrder), 0) from Test t where t.assignment.id = :assignmentId")
     int findMaxDisplayOrder(@Param("assignmentId") Long assignmentId);
+
+    @Query("SELECT t.assignment.id, COUNT(t) FROM Test t WHERE t.assignment.id IN :assignmentIds GROUP BY t.assignment.id")
+    List<Object[]> countTestsByAssignmentIds(@Param("assignmentIds") List<Long> assignmentIds);
 }
 

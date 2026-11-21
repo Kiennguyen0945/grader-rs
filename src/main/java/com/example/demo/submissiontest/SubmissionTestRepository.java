@@ -53,4 +53,13 @@ public interface SubmissionTestRepository
         """)
     List<SubmissionTest> findBySubmission_Id(
             @Param("submissionId") Long submissionId);
+
+    @Query("""
+        SELECT st.gradingRun.id, COUNT(st)
+        FROM SubmissionTest st
+        WHERE st.gradingRun.id IN :gradingRunIds
+          AND st.status = com.example.demo.submissiontest.SubmissionTest$Status.PASSED
+        GROUP BY st.gradingRun.id
+        """)
+    List<Object[]> countPassedByGradingRunIds(@Param("gradingRunIds") List<Long> gradingRunIds);
 }

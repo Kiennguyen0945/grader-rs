@@ -8,5 +8,6 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     List<Assignment> findByCourseIdAndUserId(Long courseId, Long userId);
     List<Assignment> findByCourseId(Long courseId);
     List<Assignment> findByCourseIdAndAssignmentStatus(Long courseId, Assignment.AssignmentStatus status);
+    List<Assignment> findByCourseIdAndAssignmentStatusNot(Long courseId, Assignment.AssignmentStatus status);
 }
  
