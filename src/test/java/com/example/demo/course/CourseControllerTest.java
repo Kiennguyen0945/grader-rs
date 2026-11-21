@@ -35,6 +35,9 @@ class CourseControllerTest {
     private CourseService courseService;
 
     @MockitoBean
+    private CourseLeaderboardService courseLeaderboardService;
+
+    @MockitoBean
     private UserRepository UserRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -99,6 +102,35 @@ class CourseControllerTest {
         when(courseService.getCourseById(id)).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
         mockMvc.perform(get("/api/courses/" + id))
         .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getCourseLeaderboard_returnsEntries() throws Exception {
+        Long courseId = 1L;
+        CourseLeaderboardService.LeaderboardEntryDto entry = new CourseLeaderboardService.LeaderboardEntryDto(
+                1, 10L, "minh.tran", 9.6, 21L, 23L, 2, 2, 4, null, null
+        );
+        CourseLeaderboardService.LeaderboardResponseDto response = new CourseLeaderboardService.LeaderboardResponseDto(
+                courseId, "CS201", "Data Structures", 2, 23L, List.of(entry)
+        );
+        when(courseLeaderboardService.getCourseLeaderboard(courseId)).thenReturn(response);
+
+        mockMvc.perform(get("/api/courses/" + courseId + "/leaderboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courseCode").value("CS201"))
+                .andExpect(jsonPath("$.entries[0].rank").value(1))
+                .andExpect(jsonPath("$.entries[0].username").value("minh.tran"))
+                .andExpect(jsonPath("$.entries[0].bestScore").value(9.6));
+    }
+
+    @Test
+    void getCourseLeaderboard_missingCourse_returnsNotFound() throws Exception {
+        Long courseId = 999L;
+        when(courseLeaderboardService.getCourseLeaderboard(courseId))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found."));
+
+        mockMvc.perform(get("/api/courses/" + courseId + "/leaderboard"))
+                .andExpect(status().isNotFound());
     }
 
 

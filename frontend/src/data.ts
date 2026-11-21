@@ -55,11 +55,15 @@ export const data = {
     return apiRequest<SubmissionDetail>(`/submissions/${submissionId}`);
   },
 
-  async createSubmission(assignmentId: number, sourceCode: string): Promise<SubmissionSummary> {
-    if (isDemo()) return demo.demoCreateSubmission(assignmentId, sourceCode);
+  async createSubmission(
+    assignmentId: number,
+    sourceCode: string,
+    programmingLanguage: string,
+  ): Promise<SubmissionSummary> {
+    if (isDemo()) return demo.demoCreateSubmission(assignmentId, sourceCode, programmingLanguage);
     return apiRequest<SubmissionSummary>(`/assignments/${assignmentId}/submissions`, {
       method: 'POST',
-      body: { sourceCode },
+      body: { sourceCode, programmingLanguage },
     });
   },
 

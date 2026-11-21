@@ -196,7 +196,9 @@ export function Shell({ active, children }: { active: ShellSection; children: Re
           </div>
         </header>
 
-        <main id="main">{children}</main>
+        <main id="main" className={active === 'workspace' ? 'ws-mode' : undefined}>
+          {children}
+        </main>
       </div>
 
       <div className="overlay" id="overlay" />

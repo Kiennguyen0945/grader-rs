@@ -311,13 +311,18 @@ export function submissionsForAssignment(assignmentId: number): SubmissionSummar
 let nextDemoId = 600;
 const created: Record<number, { submission: SubmissionSummary; startedAt: number }> = {};
 
-export function demoCreateSubmission(assignmentId: number, sourceCode: string): SubmissionSummary {
+export function demoCreateSubmission(
+  assignmentId: number,
+  sourceCode: string,
+  programmingLanguage: string = 'JAVA',
+): SubmissionSummary {
   const attempts = submissionsForAssignment(assignmentId);
   const submission: SubmissionSummary = {
     submissionId: nextDemoId++,
     assignmentId,
     userId: 1,
     sourceCode,
+    programmingLanguage,
     status: 'QUEUED',
     grade: null,
     attemptNumber: attempts.length + 1,

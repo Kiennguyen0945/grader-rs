@@ -23,9 +23,16 @@ import {
 import { useToast } from '../components/Toasts';
 import { useSetCrumb } from '../state/crumb';
 import { data } from '../data';
-import type { AssignmentDetail, SampleTestCase, SubmissionDetail, SubmissionSummary } from '../types';
+import type {
+  AssignmentDetail,
+  ProgrammingLanguage,
+  SampleTestCase,
+  SubmissionDetail,
+  SubmissionSummary,
+} from '../types';
 
-const DEFAULT_TEMPLATE = `import java.io.*;
+const TEMPLATES: Record<string, string> = {
+  JAVA: `import java.io.*;
 
 public class Main {
   public static void main(String[] args) throws Exception {
@@ -36,9 +43,37 @@ public class Main {
     }
   }
 }
-`;
+`,
+  PYTHON: `import sys
 
-const draftKey = (assignmentId: number) => `lamplight-draft-${assignmentId}`;
+
+def main():
+    for line in sys.stdin:
+        print(line, end="")
+
+
+if __name__ == "__main__":
+    main()
+`,
+};
+
+const templateFor = (lang: ProgrammingLanguage) => TEMPLATES[lang.toUpperCase()] ?? TEMPLATES.JAVA;
+const filenameFor = (lang: ProgrammingLanguage) => (lang.toUpperCase() === 'PYTHON' ? 'main.py' : 'Main.java');
+const langLabel = (lang: ProgrammingLanguage) => (lang.toUpperCase() === 'PYTHON' ? 'Python' : 'Java');
+const draftKey = (assignmentId: number, lang: ProgrammingLanguage) => `lamplight-draft-${assignmentId}-${lang.toUpperCase()}`;
+
+function readDraft(assignmentId: number, lang: ProgrammingLanguage): string | null {
+  try {
+    const specific = localStorage.getItem(draftKey(assignmentId, lang));
+    if (specific !== null) return specific;
+    if (lang.toUpperCase() === 'JAVA') {
+      return localStorage.getItem(`lamplight-draft-${assignmentId}`);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const { push } = useToast();
@@ -47,7 +82,8 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
   const [activeId, setActiveId] = useState<number | null>(null);
-  const [code, setCode] = useState(DEFAULT_TEMPLATE);
+  const [language, setLanguage] = useState<ProgrammingLanguage>('JAVA');
+  const [code, setCode] = useState(TEMPLATES.JAVA);
   const [tab, setTab] = useState<'desc' | 'tests' | 'subs'>('desc');
   const [dockOpen, setDockOpen] = useState(false);
   const [dockTab, setDockTab] = useState<'result' | 'code'>('result');
@@ -63,6 +99,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const aliveRef = useRef(true);
   const splitRef = useRef<HTMLDivElement | null>(null);
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
+  const gutterRef = useRef<HTMLDivElement | null>(null);
 
   useSetCrumb([courseCode || 'Workspace'], assignment ? `${assignment.code} · ${assignment.title}` : 'Workspace');
 
@@ -108,12 +145,20 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
           .then((c) => aliveRef.current && setCourseCode(c.code))
           .catch(() => {});
 
-        let draft: string | null = null;
-        try {
-          draft = localStorage.getItem(draftKey(assignmentId));
-        } catch {}
+        const allowed = loaded.allowedLanguages && loaded.allowedLanguages.length > 0 ? loaded.allowedLanguages : ['JAVA'];
         const latest = subs.length > 0 ? subs[subs.length - 1] : null;
-        setCode(draft ?? latest?.sourceCode ?? DEFAULT_TEMPLATE);
+        const initialLang =
+          latest?.programmingLanguage && allowed.includes(latest.programmingLanguage)
+            ? latest.programmingLanguage
+            : allowed[0];
+        setLanguage(initialLang);
+
+        const draft = readDraft(assignmentId, initialLang);
+        const latestMatchingCode =
+          latest && (!latest.programmingLanguage || latest.programmingLanguage === initialLang)
+            ? latest.sourceCode
+            : undefined;
+        setCode(draft ?? latestMatchingCode ?? templateFor(initialLang));
         if (latest) {
           setActiveId(latest.submissionId);
           setDockOpen(true);
@@ -136,27 +181,42 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   useEffect(() => {
     const id = window.setTimeout(() => {
       try {
-        localStorage.setItem(draftKey(assignmentId), code);
+        localStorage.setItem(draftKey(assignmentId, language), code);
         setSaveLabel('draft saved');
       } catch {}
     }, 700);
     return () => window.clearTimeout(id);
-  }, [code, assignmentId]);
+  }, [code, assignmentId, language]);
 
   const limit = assignment?.submissionLimit ?? 3;
   const attemptsLeft = Math.max(0, limit - submissions.length);
-  const lang = (assignment?.allowedLanguages?.[0] ?? 'JAVA').toString();
+  const allowedLanguages: ProgrammingLanguage[] =
+    assignment?.allowedLanguages && assignment.allowedLanguages.length > 0 ? assignment.allowedLanguages : ['JAVA'];
   const lines = code.split('\n').length;
   const activeSummary = submissions.find((s) => s.submissionId === activeId) ?? null;
   const activeStatus = detail?.status ?? activeSummary?.status ?? null;
   const results = detail?.sampleTestResults ?? [];
   const sampleTests = useMemo<SampleTestCase[]>(() => assignment?.sampleTestCases ?? [], [assignment]);
 
+  function handleLanguageChange(nextLang: ProgrammingLanguage) {
+    if (nextLang === language) return;
+    try {
+      localStorage.setItem(draftKey(assignmentId, language), code);
+    } catch {}
+    const draft = readDraft(assignmentId, nextLang);
+    const matchingSub = [...submissions]
+      .reverse()
+      .find((s) => s.programmingLanguage?.toUpperCase() === nextLang.toUpperCase());
+    setLanguage(nextLang);
+    setCode(draft ?? matchingSub?.sourceCode ?? templateFor(nextLang));
+    setSaveLabel(draft !== null ? 'draft loaded' : 'template loaded');
+  }
+
   async function handleSubmit() {
     if (!assignment || submitting) return;
     setSubmitting(true);
     try {
-      const created = await data.createSubmission(assignment.id, code);
+      const created = await data.createSubmission(assignment.id, code, language);
       setSubmissions((prev) => [...prev, created]);
       setActiveId(created.submissionId);
       setDetail({ ...created, passedTests: 0, totalTests: 0, sampleTestResults: [] });
@@ -164,7 +224,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
       setDockTab('result');
       setWsView('result');
       startPolling(created.submissionId);
-      push(`Attempt #${created.attemptNumber} submitted — judging started.`, 'ok');
+      push(`Attempt #${created.attemptNumber} submitted (${langLabel(language)}) — judging started.`, 'ok');
     } catch (err: any) {
       push(err?.message || 'Submission failed.', 'err');
     } finally {
@@ -173,7 +233,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   }
 
   function handleReset() {
-    setCode(DEFAULT_TEMPLATE);
+    setCode(templateFor(language));
     setSaveLabel('template loaded');
   }
 
@@ -257,7 +317,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
         </span>
         <span className="ws-chips" id="ws-chips">
           <AsgPill status={assignment.assignmentStatus} />
-          <span className="langchip">{lang.charAt(0) + lang.slice(1).toLowerCase()}</span>
+          <span className="langchip">{allowedLanguages.map(langLabel).join(' · ')}</span>
           <span className="pill st-queued">
             <span className="dot" />
             {submissions.length}/{limit} attempts
@@ -450,8 +510,20 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
         <div className="ws-right">
           <div className="ws-editor">
             <div className="codetools">
-              <span className="fname">Main.{lang.toLowerCase() === 'python' ? 'py' : 'java'}</span>
-              <span className="langchip">{lang.charAt(0) + lang.slice(1).toLowerCase()}</span>
+              <select
+                className="ws-langselect"
+                aria-label="Programming language"
+                value={language}
+                disabled={allowedLanguages.length <= 1}
+                onChange={(e) => handleLanguageChange(e.target.value)}
+              >
+                {allowedLanguages.map((l) => (
+                  <option key={l} value={l}>
+                    {langLabel(l)}
+                  </option>
+                ))}
+              </select>
+              <span className="fname">{filenameFor(language)}</span>
               <span className="mono dim small" id="ws-save">
                 {saveLabel}
               </span>
@@ -467,7 +539,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
               </button>
             </div>
             <div className="codebox">
-              <div className="gutter" id="ws-gut">
+              <div className="gutter" id="ws-gut" ref={gutterRef}>
                 {Array.from({ length: lines }, (_, i) => (
                   <React.Fragment key={i}>
                     {i + 1}
@@ -482,6 +554,9 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 onKeyDown={handleKeyDown}
+                onScroll={(e) => {
+                  if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
+                }}
               />
             </div>
           </div>

@@ -4,7 +4,12 @@ import { useAuth } from '../state/auth';
 import { useSetCrumb } from '../state/crumb';
 import { data } from '../data';
 import { navigate } from '../router';
-import type { AssignmentStatus, Course } from '../types';
+import type { AssignmentStatus, Course, ProgrammingLanguage } from '../types';
+
+const AVAILABLE_LANGUAGES: { value: ProgrammingLanguage; label: string }[] = [
+  { value: 'JAVA', label: 'Java' },
+  { value: 'PYTHON', label: 'Python' },
+];
 
 type Props = { mode: 'create'; courseId: number } | { mode: 'edit'; assignmentId: number };
 
@@ -33,6 +38,7 @@ export function AssignmentEditorView(props: Props) {
   const [submissionLimit, setSubmissionLimit] = useState('3');
   const [opening, setOpening] = useState('');
   const [closing, setClosing] = useState('');
+  const [allowedLanguages, setAllowedLanguages] = useState<ProgrammingLanguage[]>(['JAVA']);
   const [testCount, setTestCount] = useState(0);
   const [status, setStatus] = useState<AssignmentStatus>('DRAFT');
   const [loading, setLoading] = useState(true);
@@ -63,6 +69,9 @@ export function AssignmentEditorView(props: Props) {
           setSubmissionLimit(String(detail.submissionLimit ?? 3));
           setOpening(toLocalInput(detail.openingTime));
           setClosing(toLocalInput(detail.closingTime));
+          setAllowedLanguages(
+            detail.allowedLanguages && detail.allowedLanguages.length > 0 ? detail.allowedLanguages : ['JAVA'],
+          );
           setStatus(detail.assignmentStatus);
           const siblings = await data.assignments(detail.courseId).catch(() => []);
           if (alive) setTestCount(siblings.find((a) => a.id === detail.id)?.testCount ?? 0);
@@ -87,6 +96,10 @@ export function AssignmentEditorView(props: Props) {
       setError('Code and title are required.');
       return;
     }
+    if (allowedLanguages.length === 0) {
+      setError('Select at least one programming language.');
+      return;
+    }
     if (opening && closing && new Date(closing) <= new Date(opening)) {
       setError('Closing time must be after opening time.');
       return;
@@ -101,7 +114,7 @@ export function AssignmentEditorView(props: Props) {
         submissionLimit: Number(submissionLimit) || 3,
         openingTime: fromLocalInput(opening),
         closingTime: fromLocalInput(closing),
-        allowedLanguages: ['JAVA'],
+        allowedLanguages,
       };
       if (props.mode === 'create') {
         if (!session?.userId) throw new Error('Missing user id in the session token.');
@@ -216,10 +229,28 @@ export function AssignmentEditorView(props: Props) {
               </select>
             </div>
             <div className="field">
-              <label htmlFor="ed-lang">Language</label>
-              <select id="ed-lang" value="JAVA" disabled>
-                <option value="JAVA">Java</option>
-              </select>
+              <label>Languages</label>
+              <div className="lang-checks">
+                {AVAILABLE_LANGUAGES.map((lang) => {
+                  const checked = allowedLanguages.includes(lang.value);
+                  return (
+                    <label key={lang.value} className={checked ? 'lang-check on' : 'lang-check'}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setAllowedLanguages((prev) =>
+                            prev.includes(lang.value)
+                              ? prev.filter((item) => item !== lang.value)
+                              : [...prev, lang.value],
+                          )
+                        }
+                      />
+                      {lang.label}
+                    </label>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

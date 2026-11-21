@@ -78,6 +78,7 @@ export interface SubmissionSummary {
   userId: number;
   username?: string;
   sourceCode: string;
+  programmingLanguage?: ProgrammingLanguage;
   status: SubmissionStatus;
   grade?: number | null;
   attemptNumber: number;
