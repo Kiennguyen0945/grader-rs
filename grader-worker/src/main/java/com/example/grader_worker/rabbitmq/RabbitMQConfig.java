@@ -19,7 +19,7 @@ public class RabbitMQConfig {
     private static final String QUEUE = "submission.queue";
     private static final String ROUTING_KEY = "submission.key";
     private static final String DLX_EXCHANGE = "submission.dlx";
-    private static final String DLQ = "submission.dlq";
+    public static final String DLQ = "submission.dlq";
     private static final String DLQ_ROUTING_KEY = "submission.dead";
 
     public static final String SUBMISSION_STATUS_QUEUE = "submission.status.queue";

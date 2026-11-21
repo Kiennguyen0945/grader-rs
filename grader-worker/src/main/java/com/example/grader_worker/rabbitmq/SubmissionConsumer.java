@@ -60,21 +60,37 @@ public class SubmissionConsumer {
             );
         }
         catch (Exception e) {
-            submission.setStatus(Submission.Status.SYSTEM_ERROR);
-            gradingRun.setStatus(GradingRun.Status.FAILED);
-            gradingRun.setFinishedAt(LocalDateTime.now());
-            submissionRepository.save(submission);
-            gradingRunRepository.save(gradingRun);
-            submissionStatusProducer.send(
-                submission.getId(),
-                gradingRun.getId(),
-                submission.getStatus().name(),
-                gradingRun.getStatus().name(),
-                submission.getGrade()
-            );
+            // Keep GradingRun in RUNNING so Spring AMQP retries (and RabbitMQ redelivery)
+            // can spawn a replacement K8s job; DLQ handler marks SYSTEM_ERROR if retries exhaust.
             throw new IllegalStateException("Grading failed", e);
         }
             
+    }
+
+    @RabbitListener(queues = RabbitMQConfig.DLQ)
+    public void handleDeadLetter(SubmissionGradingMessage message) {
+        GradingRun gradingRun = gradingRunRepository.findByIdWithSubmission(message.gradingRunId())
+                .orElse(null);
+        if (gradingRun == null) {
+            return;
+        }
+        if (gradingRun.getStatus() == GradingRun.Status.COMPLETED
+                || gradingRun.getStatus() == GradingRun.Status.FAILED) {
+            return;
+        }
+        Submission submission = gradingRun.getSubmission();
+        submission.setStatus(Submission.Status.SYSTEM_ERROR);
+        gradingRun.setStatus(GradingRun.Status.FAILED);
+        gradingRun.setFinishedAt(LocalDateTime.now());
+        submissionRepository.save(submission);
+        gradingRunRepository.save(gradingRun);
+        submissionStatusProducer.send(
+            submission.getId(),
+            gradingRun.getId(),
+            submission.getStatus().name(),
+            gradingRun.getStatus().name(),
+            submission.getGrade()
+        );
     }
     public record SubmissionGradingMessage (
         Long submissionId,

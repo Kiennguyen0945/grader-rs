@@ -61,7 +61,8 @@ public class GradingService {
         this.submissionStatusProducer = submissionStatusProducer;
     }
    public void grade(Submission submission, GradingRun gradingRun) throws IOException {
-        if (gradingRun.getStatus() != GradingRun.Status.QUEUED) {
+        if (gradingRun.getStatus() == GradingRun.Status.COMPLETED
+                || gradingRun.getStatus() == GradingRun.Status.FAILED) {
             return;
         }
         Assignment assignment = findAssignment(submission);
