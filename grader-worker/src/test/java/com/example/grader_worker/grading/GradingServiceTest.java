@@ -21,6 +21,7 @@ import com.example.grader_worker.gradingrun.GradingRun;
 import com.example.grader_worker.gradingrun.GradingRunRepository;
 import com.example.grader_worker.submission.Submission;
 import com.example.grader_worker.submission.SubmissionRepository;
+import com.example.grader_worker.submission.Submission.ProgrammingLanguage;
 import com.example.grader_worker.submissiontest.SubmissionTest;
 import com.example.grader_worker.submissiontest.SubmissionTestRepository;
 import com.example.grader_worker.test.TestRepository;
@@ -215,6 +216,7 @@ class GradingServiceTest {
             assignmentWithoutTests,
             "public class Main {}",
             Submission.Status.QUEUED,
+            ProgrammingLanguage.JAVA,
             null,
             1
         );
@@ -234,6 +236,7 @@ class GradingServiceTest {
             assignment,
             sourceCode,
             Submission.Status.QUEUED,
+            ProgrammingLanguage.JAVA,
             null,
             1
         );

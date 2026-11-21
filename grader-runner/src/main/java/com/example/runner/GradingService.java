@@ -59,67 +59,93 @@ private final ExecutorService executor = Executors.newCachedThreadPool();
 
         Path tempDir = Files.createTempDirectory("runner-");
         try {
-            Path mainJava = tempDir.resolve("Main.java");
-            Files.writeString(mainJava, request.submission().sourceCode());
             List<SubmissionTestResponse> submissionTestResponses = addSubmissionTests(request.gradingRun(), tests);
-            ProcessBuilder compileBuilder = new ProcessBuilder("javac", mainJava.toAbsolutePath().toString());
-            compileBuilder.redirectErrorStream(true);
-            Process compileProcess = compileBuilder.start();
-            try {
-                boolean finished = compileProcess.waitFor(PROCESS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                if (!finished) {
-                    stopProcess(compileProcess);
-                    submissionStatus = "TIME_LIMIT_EXCEEDED";
-                    submissionGrade = 0.0D;
+            Path memoryFile = tempDir.resolve("memory-file");
+            String programmingLanguage = request.submission().programmingLanguage();
+            ProcessBuilder runBuilder;
 
-                    gradingRunStatus = "COMPLETED";
-                    gradingRunGrade = 0.0D;
+            if ("JAVA".equalsIgnoreCase(programmingLanguage)) {
+                Path mainJava = tempDir.resolve("Main.java");
+                Files.writeString(mainJava, request.submission().sourceCode());
+                ProcessBuilder compileBuilder = new ProcessBuilder("javac", mainJava.toAbsolutePath().toString());
+                compileBuilder.redirectErrorStream(true);
+                Process compileProcess = compileBuilder.start();
+                try {
+                    boolean finished = compileProcess.waitFor(PROCESS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    if (!finished) {
+                        stopProcess(compileProcess);
+                        submissionStatus = "TIME_LIMIT_EXCEEDED";
+                        submissionGrade = 0.0D;
+
+                        gradingRunStatus = "COMPLETED";
+                        gradingRunGrade = 0.0D;
+                        finishedAt = LocalDateTime.now();
+                        submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
+                        gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt, finishedAt);
+                        markSubmissionTestsAsFailed(submissionTestResponses);
+                        return new GradingResultResponse(submissionResponse, gradingRunResponse, submissionTestResponses);
+                    }
+                    int compileExitCode = compileProcess.exitValue();
+                    if (compileExitCode != 0) {
+                        submissionStatus = "COMPILE_ERROR";
+                        submissionGrade = 0.0D;
+
+                        gradingRunStatus = "COMPLETED";
+                        gradingRunGrade = 0.0D;
+                        finishedAt = LocalDateTime.now();
+
+                        submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
+                        gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt, finishedAt);
+                        markSubmissionTestsAsFailed(submissionTestResponses);
+                        return new GradingResultResponse(submissionResponse, gradingRunResponse, submissionTestResponses);
+                    }
+                } catch (InterruptedException e) {
+                    submissionStatus = "SYSTEM_ERROR";
+                    submissionGrade = null;
+
+                    gradingRunStatus = "FAILED";
                     finishedAt = LocalDateTime.now();
+
+                    Thread.currentThread().interrupt();
                     submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
                     gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt, finishedAt);
                     markSubmissionTestsAsFailed(submissionTestResponses);
                     return new GradingResultResponse(submissionResponse, gradingRunResponse, submissionTestResponses);
                 }
-                int compileExitCode = compileProcess.exitValue();
-                if (compileExitCode != 0) {
-                    submissionStatus = "COMPILE_ERROR";
-                    submissionGrade = 0.0D;
-
-                    gradingRunStatus = "COMPLETED";
-                    gradingRunGrade = 0.0D;
-                    finishedAt = LocalDateTime.now();
-                    
-
-                    submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
-                    gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt, finishedAt);
-                    markSubmissionTestsAsFailed(submissionTestResponses);
-                    return new GradingResultResponse(submissionResponse, gradingRunResponse, submissionTestResponses);
-                }
-            } catch (InterruptedException e) {
+                runBuilder = new ProcessBuilder(
+                    "/usr/bin/time",
+                    "-f",
+                    "%M",
+                    "-o",
+                    memoryFile.toString(),
+                    "java",
+                    "-cp",
+                    tempDir.toAbsolutePath().toString(),
+                    "Main"
+                );
+            } else if ("PYTHON".equalsIgnoreCase(programmingLanguage)) {
+                Path mainPy = tempDir.resolve("main.py");
+                Files.writeString(mainPy, request.submission().sourceCode());
+                runBuilder = new ProcessBuilder(
+                    "/usr/bin/time",
+                    "-f",
+                    "%M",
+                    "-o",
+                    memoryFile.toString(),
+                    "python3",
+                    mainPy.toAbsolutePath().toString()
+                );
+            } else {
                 submissionStatus = "SYSTEM_ERROR";
                 submissionGrade = null;
-            
+
                 gradingRunStatus = "FAILED";
                 finishedAt = LocalDateTime.now();
-
-                Thread.currentThread().interrupt();
                 submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
                 gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt, finishedAt);
                 markSubmissionTestsAsFailed(submissionTestResponses);
                 return new GradingResultResponse(submissionResponse, gradingRunResponse, submissionTestResponses);
             }
-            Path memoryFile = tempDir.resolve("memory-file");
-            ProcessBuilder runBuilder = new ProcessBuilder(
-                "/usr/bin/time",
-                "-f",
-                "%M",
-                "-o",
-                memoryFile.toString(),
-                "java",
-                "-cp",
-                tempDir.toAbsolutePath().toString(),
-                "Main"
-            );
             runBuilder.redirectErrorStream(true);
             for(int i = 0; i < tests.size(); i++) {
                 long start = System.nanoTime();

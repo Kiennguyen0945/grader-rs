@@ -28,6 +28,7 @@ import com.example.grader_worker.config.KubernetesJobService;
 import com.example.grader_worker.gradingrun.GradingRun;
 import com.example.grader_worker.gradingrun.GradingRunRepository;
 import com.example.grader_worker.submission.Submission;
+import com.example.grader_worker.submission.Submission.ProgrammingLanguage;
 import com.example.grader_worker.submission.SubmissionRepository;
 import com.example.grader_worker.submissiontest.SubmissionTest;
 import com.example.grader_worker.submissiontest.SubmissionTestRepository;
@@ -379,7 +380,7 @@ class SubmissionTestTest {
     }
 
     private Submission newSubmission(String sourceCode) {
-        return new Submission(assignment, sourceCode, Submission.Status.QUEUED, null, 1);
+        return new Submission(assignment, sourceCode, Submission.Status.QUEUED,ProgrammingLanguage.JAVA, null, 1);
     }
 
     /**
