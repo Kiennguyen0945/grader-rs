@@ -1,0 +1,69 @@
+@startuml
+left to right direction
+skinparam dpi 200
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam linetype polyline
+skinparam nodesep 45
+skinparam ranksep 75
+
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 16
+skinparam titleFontSize 26
+skinparam titleFontStyle bold
+skinparam packageFontSize 18
+skinparam packageFontStyle bold
+skinparam rectangleFontSize 16
+skinparam componentFontSize 16
+skinparam databaseFontSize 16
+skinparam queueFontSize 16
+skinparam arrowFontSize 15
+skinparam arrowThickness 2
+skinparam arrowColor #334155
+
+title Architecture Comparison: Single-Container vs. Kubernetes Orchestration
+
+' Declared first so Graphviz places Before on top and After on bottom
+package "After: Kubernetes Orchestration (grader-worker + Ephemeral grader-runner Pods)" as after_pkg #F0FDF4 {
+  queue "RabbitMQ\nsubmission.queue\n& DLQ" as a_mq #FEF3C7
+
+  component "grader-worker\n(Orchestrator)\n\n• 8 Consumer Threads\n• No untrusted code\n  runs in this process" as a_wk #F3E8FF
+
+  package "Kubernetes Cluster (kind + Calico CNI)" as a_k8s #ECFDF5 {
+    component "Runner Pod #N (Sub N)\n512Mi | No Net | RO-FS" as p3 #DCFCE7
+    component "Runner Pod #2 (Sub B)\n512Mi | No Net | RO-FS" as p2 #DCFCE7
+    component "Runner Pod #1 (Sub A)\n512Mi | No Net | RO-FS" as p1 #DCFCE7
+  }
+
+  database "PostgreSQL\n(grader DB)" as a_db #E0E7FF
+
+  rectangle "Advantages\n• Strict blast-radius isolation:\n  ephemeral Pod per submission,\n  zero DB/MQ network access\n• Enforced CPU / RAM / Storage /\n  NetworkPolicy / Non-Root quotas\n• Resilient: killed Pod triggers\n  RabbitMQ retry & fresh Pod" as a_adv #DCFCE7
+
+  a_mq --> a_wk : "8 Threads"
+  a_wk --> a_db : "Load / Save"
+  a_wk --> p3 : "Job N"
+  a_wk --> p2 : "Job 2"
+  a_wk --> p1 : "Job 1"
+  p2 -[hidden]-> a_adv
+}
+
+package "Before: Single-Container Structure (grader-worker only)" as before_pkg #FEF2F2 {
+  queue "RabbitMQ\nsubmission.queue" as b_mq #FEF3C7
+
+  database "PostgreSQL\n(grader DB)" as b_db #E0E7FF
+
+  package "Single Docker Container: grader-worker" as b_cont #FEE2E2 {
+    component "Spring Boot Consumer\n(Grading Logic + DB Access)" as b_app #FFFFFF
+    component "Untrusted Student Code\n(Subprocesses in SAME Container)\n\n• Shares RAM, CPU & Filesystem\n• Shares Network (can reach DB/MQ)\n• OOM / Fork Bomb crashes worker" as b_code #FECACA
+  }
+
+  rectangle "Limitations\n• High blast radius: untrusted code\n  runs next to DB credentials\n• No per-submission NetworkPolicy\n  or Read-Only RootFS lockdown\n• Hard to isolate heavy workloads" as b_lim #FFF1F2
+
+  b_mq --> b_app : "Consume"
+  b_db <-- b_app : "Load / Save"
+  b_app --> b_code : "exec()\nlocally"
+  b_code -[hidden]-> b_lim
+}
+
+@enduml

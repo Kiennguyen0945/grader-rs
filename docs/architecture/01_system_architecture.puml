@@ -1,0 +1,62 @@
+@startuml
+left to right direction
+skinparam dpi 200
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam linetype polyline
+skinparam nodesep 50
+skinparam ranksep 80
+
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 16
+skinparam titleFontSize 26
+skinparam titleFontStyle bold
+skinparam packageFontSize 18
+skinparam packageFontStyle bold
+skinparam componentFontSize 16
+skinparam databaseFontSize 16
+skinparam queueFontSize 16
+skinparam arrowFontSize 15
+skinparam arrowThickness 2
+skinparam arrowColor #334155
+
+title Grader-RS — High-Level System Architecture & Tech Stack
+
+package "1. Client Tier" as client_tier #F8FAFC {
+  component "Web Frontend\n(React 19 + TypeScript + Vite)\n\n• Student Workspace\n• Lecturer CRUD & CSV Export\n• Real-Time Verdict UI" as frontend #DBEAFE
+}
+
+package "2. Application Tier" as app_tier #F0FDF4 {
+  component "grader-backend\n(Spring Boot 4 / Java 21)\n\n• REST API + JWT Auth\n• STOMP WebSocket (/ws)\n• SubmissionProducer\n• SubmissionStatusConsumer" as backend #DCFCE7
+}
+
+package "3. Messaging & Data Tier" as data_tier #FFFBEB {
+  queue "RabbitMQ 4\n\n• submission.queue\n• submission.dlq (DLX)\n• submission.status.queue" as rabbitmq #FEF3C7
+  database "PostgreSQL 16\n(grader DB)\n\n• Users & Courses\n• Assignments & Tests\n• Submissions & Runs" as postgres #E0E7FF
+}
+
+package "4. Worker Tier" as worker_tier #FAF5FF {
+  component "grader-worker\n(Spring Boot / Java 21)\n\n• 8 Consumer Threads\n• SubmissionConsumer\n• GradingService\n• KubernetesJobService\n• SubmissionStatusProducer" as worker #F3E8FF
+}
+
+package "5. Execution Tier — Kubernetes (kind + Calico CNI)" as k8s_tier #FEF2F2 {
+  component "ConfigMap\ngrading-{sub}-{run}-input\n(request.json)" as cm #FFEDD5
+  component "Ephemeral K8s Jobs\n& grader-runner Pods\n\n• Java 21 & Python 3\n• Non-Root / Read-Only FS\n• 512Mi RAM / 1 CPU / 30s" as pods #FECACA
+  component "NetworkPolicy (Calico)\ndeny-all-grader-traffic\n\n• Ingress: DENY ALL\n• Egress: DENY ALL" as netpol #FEE2E2
+}
+
+' Strictly left-to-right flow (zero line crossings)
+frontend <--> backend : "REST API (JWT)\nSTOMP WS (/ws)"
+
+backend <--> rabbitmq : "Publish jobs &\nconsume status"
+backend <--> postgres : "JPA / JDBC\n(CRUD & Runs)"
+
+rabbitmq <--> worker : "Consume jobs (8 threads)\nPublish status updates"
+postgres <--> worker : "Load tests &\nsave verdicts"
+
+worker --> cm : "1. Create\nConfigMap"
+worker --> pods : "2. Create Job &\nread stdout JSON"
+worker --> netpol : "Apply policy\non startup"
+
+@enduml

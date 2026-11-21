@@ -1,0 +1,70 @@
+@startuml
+skinparam dpi 200
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 17
+skinparam titleFontSize 26
+skinparam titleFontStyle bold
+skinparam participantFontSize 18
+skinparam participantFontStyle bold
+skinparam sequenceArrowFontSize 16
+skinparam sequenceArrowThickness 2
+skinparam sequenceGroupFontSize 16
+skinparam sequenceGroupHeaderFontSize 16
+skinparam sequenceBoxFontSize 17
+skinparam participantPadding 30
+skinparam boxPadding 16
+
+skinparam sequence {
+  ArrowColor #334155
+  LifeLineBorderColor #64748B
+  LifeLineBackgroundColor #F8FAFC
+  GroupBackgroundColor #F1F5F9
+  GroupBorderColor #94A3B8
+}
+
+title End-to-End Submission & Real-Time Grading Data Flow
+
+participant "Student UI\n(React + STOMP)" as UI #DBEAFE
+participant "Backend API\n(Spring Boot + WS)" as API #DCFCE7
+database "PostgreSQL\n(grader DB)" as DB #E0E7FF
+queue "RabbitMQ 4\n(Queues)" as MQ #FEF3C7
+participant "Grader Worker\n(8 Threads)" as WK #F3E8FF
+participant "K8s Cluster\n(Job + Runner Pod)" as K8S #FECACA
+
+group 1. Submit & Enqueue
+  UI -> API : POST /api/submissions (JWT + source code)
+  API -> DB : Save Submission & GradingRun (QUEUED)
+  API -> MQ : Publish {submissionId, gradingRunId}\nto submission.queue
+  API --> UI : 202 Accepted (submissionId, QUEUED)
+  UI -> API : WS CONNECT (JWT) & SUBSCRIBE\n/topic/submissions/{id}
+end
+
+group 2. Consume & Notify RUNNING
+  MQ -> WK : Deliver message (Unacked, prefetch=8)
+  WK -> DB : Load GradingRun & TestCases;\nUpdate status = RUNNING
+  WK -> MQ : Publish {RUNNING} to submission.status.queue
+  MQ -> API : SubmissionStatusConsumer receives event
+  API --> UI : WS Push /topic/submissions/{id} (RUNNING)
+end
+
+group 3. Isolated Kubernetes Execution
+  WK -> K8S : Cleanup stale Job/ConfigMap (idempotency)
+  WK -> K8S : Create ConfigMap (request.json) + K8s Job
+  K8S -> K8S : Spawn grader-runner Pod (Java 21 / Python 3)\nCompile & run test cases under strict limits
+  WK -> K8S : Wait for completion & read Pod stdout (JSON)
+  WK -> K8S : Delete Job & ConfigMap (cleanup)
+end
+
+group 4. Persist Verdict & Real-Time Push
+  WK -> DB : Save SubmissionTest results, grade & final status\n(ACCEPTED / WA / CE / TLE / MLE / RE / OLE)
+  WK -> MQ : Publish {final status, grade}\nto submission.status.queue
+  WK --> MQ : ACK submission.queue message
+  MQ -> API : SubmissionStatusConsumer receives event
+  API --> UI : WS Push /topic/submissions/{id}\n(Live Verdict & Score)
+end
+
+@enduml

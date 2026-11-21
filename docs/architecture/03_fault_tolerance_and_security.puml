@@ -1,0 +1,78 @@
+@startuml
+top to bottom direction
+skinparam dpi 200
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam linetype polyline
+skinparam nodesep 45
+skinparam ranksep 50
+
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 16
+skinparam titleFontSize 26
+skinparam titleFontStyle bold
+skinparam packageFontSize 18
+skinparam packageFontStyle bold
+skinparam rectangleFontSize 16
+skinparam componentFontSize 16
+skinparam queueFontSize 16
+skinparam arrowFontSize 15
+skinparam arrowThickness 2
+skinparam arrowColor #334155
+
+title Fault Tolerance (Pod-Kill Recovery) & Runner Sandbox Security
+
+package "Part A: Pod-Kill Recovery & Retry Pipeline" as part_a #F8FAFC {
+  queue "submission.queue" as sq #FEF3C7
+  rectangle "1. Worker Thread Consumes\n(Message Unacked)" as s1 #F3E8FF
+  rectangle "2. Idempotent Cleanup\nDelete leftover Job & ConfigMap" as s2 #E0E7FF
+  rectangle "3. Spawn K8s Job & Pod\nWait for Complete / Failed" as s3 #DBEAFE
+
+  rectangle "Pod Killed / Unexpected Crash\n(RuntimeException)\n\n• Keep GradingRun = RUNNING\n• Spring AMQP Retry (max 3x, 2s)\n• Re-clean old Job & spawn new Pod" as retry #FEF9C3
+
+  rectangle "Normal Verdict / GradingException\n(AC, WA, CE, TLE, MLE, RE, OLE)\n\n• Save verdict to PostgreSQL\n• Publish WS status\n• ACK message (No Retry)" as ok #DCFCE7
+
+  rectangle "Retries Exhausted (DLX -> DLQ)\nsubmission.dlq -> handleDeadLetter()\n\n• Mark Submission = SYSTEM_ERROR\n• Mark GradingRun = FAILED\n• Push SYSTEM_ERROR via WebSocket" as dlq #FEE2E2
+
+  sq -right-> s1
+  s1 -right-> s2
+  s2 -right-> s3
+
+  s3 -down-> retry : "Pod killed /\nK8s error"
+  s3 -down-> ok : "Finished / OOM /\nDeadlineExceeded"
+  retry -up-> s2 : "Retry (<= 3x)"
+  retry -down-> dlq : "After 3 failures"
+}
+
+package "Part B: Defense-in-Depth Sandbox for Untrusted Student Code" as part_b #FEF2F2 {
+  package "Kubernetes Namespace: grader  (kind + Calico CNI)" as b_ns #FFFFFF {
+    rectangle "Layer 1 — Network Isolation (NetworkPolicy: deny-all-grader-traffic)\n• Pod selector: role=student-grader  |  PolicyTypes: Ingress & Egress = DENY ALL (No Internet, No DB/API)" as b_net #FEE2E2
+
+    rectangle "Layer 2 — Job Lifecycle Limits\n• backoffLimit: 0  |  activeDeadlineSeconds: 30s  |  ttlSecondsAfterFinished: 300s" as b_job #FFEDD5
+
+    package "Layer 3 — Pod SecurityContext (restartPolicy: Never)" as b_pod #FFFBEB {
+      rectangle "User Isolation:  runAsNonRoot: true  |  UID: 1000  |  GID: 1000  |  fsGroup: 1000" as b_uid #FEF3C7
+
+      package "Layer 4 — Container: grader-runner:dev (Java 21 + Python 3)" as b_cnt #F0FDF4 {
+        rectangle "Kernel & FS Hardening\n• readOnlyRootFilesystem: true\n• allowPrivilegeEscalation: false\n• capabilities.drop: [ALL]" as b_sec #DCFCE7
+
+        rectangle "Compute & Storage Quotas\n• CPU: 500m req / 1000m limit\n• Memory: 512Mi (OOM -> MLE)\n• Ephemeral Storage: 100Mi" as b_res #DBEAFE
+
+        rectangle "Scoped Volume Mounts\n• /input -> ConfigMap (RO)\n• /tmp -> emptyDir (max 50Mi)" as b_vol #E0E7FF
+      }
+    }
+  }
+}
+
+' Force Part B strictly below and aligned under Part A
+dlq -[hidden]down- b_net
+
+' Clean vertical stacking inside Part B
+b_net -[hidden]down- b_job
+b_job -[hidden]down- b_uid
+b_uid -[hidden]down- b_sec
+b_sec -[hidden]right- b_res
+b_res -[hidden]right- b_vol
+
+@enduml
