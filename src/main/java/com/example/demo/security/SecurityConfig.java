@@ -52,10 +52,12 @@ public class SecurityConfig {
                     // Course + enrolment management.
                     .requestMatchers(HttpMethod.POST, "/api/courses").hasAnyRole("ADMIN", "LECTURER")
                     .requestMatchers(HttpMethod.POST, "/api/courses/*/members").hasAnyRole("ADMIN", "LECTURER")
+                    .requestMatchers(HttpMethod.GET, "/api/courses/*/results/export").hasAnyRole("ADMIN", "LECTURER")
                     .requestMatchers(HttpMethod.PATCH, "/api/courses/**").hasAnyRole("ADMIN", "LECTURER")
                     .requestMatchers(HttpMethod.DELETE, "/api/courses/**").hasAnyRole("ADMIN", "LECTURER")
                     // Assignment authoring.
                     .requestMatchers(HttpMethod.POST, "/api/courses/*/assignments").hasAnyRole("ADMIN", "LECTURER")
+                    .requestMatchers(HttpMethod.GET, "/api/assignments/*/results/export").hasAnyRole("ADMIN", "LECTURER")
                     .requestMatchers(HttpMethod.PATCH, "/api/assignments/**").hasAnyRole("ADMIN", "LECTURER")
                     .requestMatchers(HttpMethod.DELETE, "/api/assignments/**").hasAnyRole("ADMIN", "LECTURER")
                     // Test cases carry hidden grading inputs, so even reads are lecturer-only.
@@ -82,7 +84,7 @@ public class SecurityConfig {
                 "Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"
         ));
         configuration.setExposedHeaders(List.of(
-                "Authorization"
+                "Authorization", "Content-Disposition"
         ));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);

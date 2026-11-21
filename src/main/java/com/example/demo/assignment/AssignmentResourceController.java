@@ -3,9 +3,14 @@ package com.example.demo.assignment;
 import java.time.LocalDateTime;
 import java.util.Set;
 
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import com.example.demo.course.CourseExportService;
 import com.example.demo.user.CustomUserPrincipal;
 import com.example.demo.user.User;
 
@@ -17,9 +22,13 @@ import jakarta.validation.constraints.Size;
 public class AssignmentResourceController {
 
     private final AssignmentService assignmentService;
+    private final CourseExportService courseExportService;
 
-    public AssignmentResourceController(AssignmentService assignmentService) {
+    public AssignmentResourceController(
+            AssignmentService assignmentService,
+            CourseExportService courseExportService) {
         this.assignmentService = assignmentService;
+        this.courseExportService = courseExportService;
     }
 
     @GetMapping("/{assignmentId}")
@@ -53,6 +62,17 @@ public class AssignmentResourceController {
     @DeleteMapping("/{assignmentId}")
     public void deleteAssignment(@PathVariable Long assignmentId) {
         assignmentService.deleteAssignment(assignmentId);
+    }
+
+    /** Lecturer/admin export: all enrolled students' best results for this assignment as CSV. */
+    @GetMapping("/{assignmentId}/results/export")
+    public ResponseEntity<byte[]> exportAssignmentResults(@PathVariable Long assignmentId) {
+        CourseExportService.CsvExportResult export = courseExportService.exportAssignmentResultsCsv(assignmentId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(export.filename()).build().toString())
+                .body(export.content());
     }
 
     public record UpdateAssignmentRequest(

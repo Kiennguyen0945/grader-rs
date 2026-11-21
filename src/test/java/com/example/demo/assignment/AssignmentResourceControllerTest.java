@@ -30,6 +30,8 @@ public class AssignmentResourceControllerTest {
     private MockMvc mockMvc;
     @MockitoBean 
     private AssignmentService assignmentService;
+    @MockitoBean
+    private com.example.demo.course.CourseExportService courseExportService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     
@@ -181,6 +183,24 @@ public class AssignmentResourceControllerTest {
             .andExpect(jsonPath("$.title").value("New Title"))
             .andExpect(jsonPath("$.assignmentStatus").value("PUBLISHED"))
             .andExpect(jsonPath("$.submissionLimit").value(5));
+    }
+
+    @Test
+    void exportAssignmentResults_returnsCsvAttachment() throws Exception {
+        Long assignmentId = 10L;
+        com.example.demo.course.CourseExportService.CsvExportResult result =
+                new com.example.demo.course.CourseExportService.CsvExportResult(
+                        "CS201_LAB1_results_2026-11-22.csv",
+                        "\uFEFFStudent ID,Username\r\n2,alice\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                );
+        when(courseExportService.exportAssignmentResultsCsv(assignmentId)).thenReturn(result);
+
+        mockMvc.perform(get("/api/assignments/" + assignmentId + "/results/export"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", org.hamcrest.Matchers.containsString("CS201_LAB1_results_2026-11-22.csv")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType("text/csv;charset=UTF-8"));
     }
 
 }

@@ -1,5 +1,9 @@
 package com.example.demo.course;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,11 +22,14 @@ import java.util.List;
 public class CourseController {
     private final CourseService courseService;
     private final CourseLeaderboardService courseLeaderboardService;
+    private final CourseExportService courseExportService;
     public CourseController(
             CourseService courseService,
-            CourseLeaderboardService courseLeaderboardService){
+            CourseLeaderboardService courseLeaderboardService,
+            CourseExportService courseExportService){
         this.courseService = courseService;
         this.courseLeaderboardService = courseLeaderboardService;
+        this.courseExportService = courseExportService;
     }
     @GetMapping
     public List<CourseService.CourseResponseDto> getCourses(@AuthenticationPrincipal CustomUserPrincipal principal) {
@@ -49,6 +56,17 @@ public class CourseController {
             @PathVariable Long courseId,
             @RequestParam(required = false) Long assignmentId) {
         return courseLeaderboardService.getCourseLeaderboard(courseId, assignmentId);
+    }
+
+    /** Lecturer/admin export: all enrolled students' best scores across non-DRAFT assignments as CSV. */
+    @GetMapping("/{courseId}/results/export")
+    public ResponseEntity<byte[]> exportCourseResults(@PathVariable Long courseId) {
+        CourseExportService.CsvExportResult export = courseExportService.exportCourseResultsCsv(courseId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(export.filename()).build().toString())
+                .body(export.content());
     }
 
     /** Adds a student to the course; returns the updated member list. */

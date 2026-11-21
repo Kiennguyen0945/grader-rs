@@ -38,6 +38,9 @@ class CourseControllerTest {
     private CourseLeaderboardService courseLeaderboardService;
 
     @MockitoBean
+    private CourseExportService courseExportService;
+
+    @MockitoBean
     private UserRepository UserRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -150,6 +153,23 @@ class CourseControllerTest {
 
         mockMvc.perform(get("/api/courses/" + courseId + "/leaderboard"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void exportCourseResults_returnsCsvAttachment() throws Exception {
+        Long courseId = 1L;
+        CourseExportService.CsvExportResult result = new CourseExportService.CsvExportResult(
+                "CS201_results_2026-11-22.csv",
+                "\uFEFFRank,Username\r\n1,alice\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        );
+        when(courseExportService.exportCourseResultsCsv(courseId)).thenReturn(result);
+
+        mockMvc.perform(get("/api/courses/" + courseId + "/results/export"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", org.hamcrest.Matchers.containsString("CS201_results_2026-11-22.csv")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType("text/csv;charset=UTF-8"));
     }
 
 
