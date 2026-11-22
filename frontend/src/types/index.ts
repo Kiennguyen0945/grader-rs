@@ -197,6 +197,13 @@ export interface ImportMembersResult {
   members: CourseMember[];
 }
 
+/** `POST /api/users/import` — ImportUsersResponseDto */
+export interface ImportUsersResult {
+  createdCount: number;
+  skippedCount: number;
+  errors: string[];
+}
+
 export interface CourseLeaderboardEntry {
   rank: number;
   userId: number;

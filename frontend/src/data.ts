@@ -11,6 +11,7 @@ import type {
   CourseLeaderboardResponse,
   CourseMember,
   ImportMembersResult,
+  ImportUsersResult,
   LeaderboardRow,
   NotificationItem,
   SubmissionDetail,
@@ -115,6 +116,26 @@ export const data = {
     return apiRequest<User>(`/users/${userId}`, {
       method: 'PATCH',
       body: patch,
+    });
+  },
+
+  async importUsersCsv(
+    file: File,
+    defaultPassword?: string,
+    defaultRole?: User['role'],
+  ): Promise<ImportUsersResult> {
+    if (isDemo()) throw new Error('CSV import requires the live backend.');
+    const form = new FormData();
+    form.append('file', file);
+    if (defaultPassword && defaultPassword.trim()) {
+      form.append('defaultPassword', defaultPassword.trim());
+    }
+    if (defaultRole) {
+      form.append('defaultRole', defaultRole);
+    }
+    return apiRequest<ImportUsersResult>('/users/import', {
+      method: 'POST',
+      body: form,
     });
   },
 

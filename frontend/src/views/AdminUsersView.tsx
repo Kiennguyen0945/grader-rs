@@ -5,7 +5,50 @@ import { useAuth } from '../state/auth';
 import { useSetCrumb } from '../state/crumb';
 import { useToast } from '../components/Toasts';
 import { data } from '../data';
-import type { User } from '../types';
+import type { ImportUsersResult, User } from '../types';
+
+interface CsvUserPreviewRow {
+  username: string;
+  hasPassword: boolean;
+  role: string;
+}
+
+function parseUsersCsvPreview(text: string): CsvUserPreviewRow[] {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const rows: CsvUserPreviewRow[] = [];
+  let checkedHeader = false;
+  for (const raw of lines) {
+    if (!raw.trim()) continue;
+    const parts = raw.split(',');
+    const strip = (s: string) => s.trim().replace(/^"(.*)"$/, '$1').replace(/""/g, '"').trim();
+    const username = strip(parts[0] ?? '');
+    const password = strip(parts[1] ?? '');
+    const role = strip(parts[2] ?? '').toUpperCase();
+    if (!checkedHeader) {
+      checkedHeader = true;
+      const lower = username.toLowerCase();
+      if (lower === 'username' || lower === 'user' || lower === 'student_id') continue;
+    }
+    if (username) {
+      rows.push({ username, hasPassword: password.length > 0, role });
+    }
+  }
+  return rows;
+}
+
+function downloadSampleUsersCsv() {
+  const sample =
+    'username,password,role\r\nalice.student,Pass123!,STUDENT\r\nbob.student,,STUDENT\r\ndr.hung,Teach123!,LECTURER\r\n';
+  const blob = new Blob([sample], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'users_import_sample.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 
 export function AdminUsersView() {
   const { session } = useAuth();
@@ -26,6 +69,15 @@ export function AdminUsersView() {
   const [status, setStatus] = useState<'ACTIVE' | 'LOCKED'>('ACTIVE');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+
+  // Import CSV modal state
+  const [importOpen, setImportOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvPreview, setCsvPreview] = useState<CsvUserPreviewRow[]>([]);
+  const [defaultRole, setDefaultRole] = useState<User['role']>('STUDENT');
+  const [defaultPassword, setDefaultPassword] = useState('student123');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<ImportUsersResult | null>(null);
 
   useSetCrumb(['Admin'], 'Users');
 
@@ -141,6 +193,53 @@ export function AdminUsersView() {
     }
   }
 
+  function openImportModal() {
+    setCsvFile(null);
+    setCsvPreview([]);
+    setDefaultRole('STUDENT');
+    setDefaultPassword('student123');
+    setImportResult(null);
+    setImportOpen(true);
+  }
+
+  async function handleCsvPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    setCsvFile(file);
+    setImportResult(null);
+    if (!file) {
+      setCsvPreview([]);
+      return;
+    }
+    try {
+      const text = await file.text();
+      setCsvPreview(parseUsersCsvPreview(text));
+    } catch {
+      setCsvPreview([]);
+    }
+  }
+
+  async function handleImportCsv(e: React.FormEvent) {
+    e.preventDefault();
+    if (!csvFile || importing) return;
+    setImporting(true);
+    try {
+      const res = await data.importUsersCsv(csvFile, defaultPassword, defaultRole);
+      setImportResult(res);
+      push(
+        `Imported CSV: ${res.createdCount} created · ${res.skippedCount} skipped.`,
+        res.errors.length > 0 ? 'info' : 'ok',
+      );
+      if (res.createdCount > 0) {
+        const refreshed = await data.users();
+        setUsers(refreshed);
+      }
+    } catch (err: any) {
+      push(err?.message || 'CSV import failed.', 'err');
+    } finally {
+      setImporting(false);
+    }
+  }
+
   if (loading) {
     return (
       <section className="screen on" id="scr-users">
@@ -159,6 +258,9 @@ export function AdminUsersView() {
           Users
         </h1>
         <span className="spacer" style={{ marginLeft: 'auto' }} />
+        <button className="btn btn-sec" onClick={openImportModal}>
+          Import CSV
+        </button>
         <button className="btn btn-primary" onClick={openAddModal}>
           + Add user
         </button>
@@ -342,6 +444,153 @@ export function AdminUsersView() {
                   </button>
                   <button type="submit" className="btn btn-primary" disabled={saving}>
                     {saving ? 'Saving…' : editing ? 'Save changes' : 'Create user'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </>,
+          document.body,
+        )}
+
+      {importOpen &&
+        createPortal(
+          <>
+            <div className="overlay on" onClick={() => setImportOpen(false)} />
+            <div
+              className="modal on"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="import-users-modal-title"
+              style={{ width: 'min(540px, 94vw)' }}
+            >
+              <form onSubmit={handleImportCsv}>
+                <div className="mhead">
+                  <h3 id="import-users-modal-title">Import users from CSV</h3>
+                  <button
+                    type="button"
+                    className="iconbtn"
+                    aria-label="Close"
+                    onClick={() => setImportOpen(false)}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="mbody">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                    <span className="mut small">
+                      Upload <code>username</code>, <code>username,password</code>, or{' '}
+                      <code>username,password,role</code>.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ marginLeft: 'auto', flexShrink: 0 }}
+                      onClick={downloadSampleUsersCsv}
+                    >
+                      Download sample CSV
+                    </button>
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="admin-csv-file">Users CSV file</label>
+                    <input
+                      id="admin-csv-file"
+                      type="file"
+                      accept=".csv,text/csv"
+                      onChange={handleCsvPick}
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        background: 'var(--bg-well)',
+                        border: '1px solid var(--line)',
+                        borderRadius: '8px',
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    <div className="field">
+                      <label htmlFor="admin-csv-role">Default role</label>
+                      <select
+                        id="admin-csv-role"
+                        value={defaultRole}
+                        onChange={(e) => setDefaultRole(e.target.value as User['role'])}
+                      >
+                        <option value="STUDENT">STUDENT</option>
+                        <option value="LECTURER">LECTURER</option>
+                        <option value="ADMIN">ADMIN</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="admin-csv-pw">Default password</label>
+                      <input
+                        id="admin-csv-pw"
+                        type="text"
+                        value={defaultPassword}
+                        onChange={(e) => setDefaultPassword(e.target.value)}
+                        placeholder="student123"
+                      />
+                    </div>
+                  </div>
+                  <div className="hint" style={{ marginTop: '-8px', marginBottom: '12px' }}>
+                    Used when a row leaves role or password blank. Existing usernames are skipped unchanged.
+                  </div>
+
+                  {csvPreview.length > 0 && (
+                    <div className="io" style={{ marginBottom: '14px', fontSize: '12px' }}>
+                      <div className="iolabel">
+                        Preview ({csvPreview.length} row{csvPreview.length === 1 ? '' : 's'} detected)
+                      </div>
+                      {csvPreview.slice(0, 5).map((r, idx) => (
+                        <div key={`${r.username}-${idx}`} className="mono">
+                          {idx + 1}. @{r.username}{' '}
+                          <span className="dim">
+                            · {r.role || defaultRole} · {r.hasPassword ? 'custom password' : 'default password'}
+                          </span>
+                        </div>
+                      ))}
+                      {csvPreview.length > 5 && (
+                        <div className="dim small" style={{ marginTop: '4px' }}>
+                          …and {csvPreview.length - 5} more
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {importResult && (
+                    <div
+                      className={importResult.errors.length > 0 ? 'notice amber' : 'notice violet'}
+                      style={{ marginBottom: '4px', flexDirection: 'column', gap: '6px' }}
+                    >
+                      <div>
+                        <b>Import complete:</b> Created {importResult.createdCount} · Skipped{' '}
+                        {importResult.skippedCount}
+                      </div>
+                      {importResult.errors.length > 0 && (
+                        <ul style={{ marginLeft: '16px', fontSize: '12px' }}>
+                          {importResult.errors.map((err, i) => (
+                            <li key={i}>{err}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="mfoot">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setImportOpen(false)}
+                    disabled={importing}
+                  >
+                    {importResult ? 'Done' : 'Cancel'}
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={!csvFile || importing}
+                  >
+                    {importing ? 'Importing…' : 'Import users'}
                   </button>
                 </div>
               </form>
