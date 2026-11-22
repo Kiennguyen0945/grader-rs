@@ -47,6 +47,9 @@ public class SecurityConfig {
                     // is rewritten to an empty 403 before the client can read the message.
                     .requestMatchers("/error").permitAll()
                     .requestMatchers("/ws/**").permitAll()
+                    // Admin-only dashboard & user mutations.
+                    .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.PATCH, "/api/users/**").hasRole("ADMIN")
                     // User management: admins manage accounts, lecturers onboard their students.
                     .requestMatchers(HttpMethod.POST, "/api/users").hasAnyRole("ADMIN", "LECTURER")
                     // Course + enrolment management.

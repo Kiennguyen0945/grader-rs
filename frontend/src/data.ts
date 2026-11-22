@@ -8,6 +8,7 @@ import type {
   Course,
   CourseLeaderboardResponse,
   CourseMember,
+  ImportMembersResult,
   LeaderboardRow,
   NotificationItem,
   SubmissionDetail,
@@ -59,6 +60,31 @@ export const data = {
     return apiRequest<CourseMember[]>(`/courses/${courseId}/members`, {
       method: 'POST',
       body: { userId },
+    });
+  },
+
+  async createStudent(username: string, password: string): Promise<User> {
+    if (isDemo()) throw new Error('Creating students requires the live backend.');
+    return apiRequest<User>('/users', {
+      method: 'POST',
+      body: { username, role: 'STUDENT', passwordHash: password },
+    });
+  },
+
+  async importMembersCsv(
+    courseId: number,
+    file: File,
+    defaultPassword?: string,
+  ): Promise<ImportMembersResult> {
+    if (isDemo()) throw new Error('CSV import requires the live backend.');
+    const form = new FormData();
+    form.append('file', file);
+    if (defaultPassword && defaultPassword.trim()) {
+      form.append('defaultPassword', defaultPassword.trim());
+    }
+    return apiRequest<ImportMembersResult>(`/courses/${courseId}/members/import`, {
+      method: 'POST',
+      body: form,
     });
   },
 

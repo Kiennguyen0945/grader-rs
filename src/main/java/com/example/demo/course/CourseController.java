@@ -34,7 +34,7 @@ public class CourseController {
     }
     @GetMapping
     public List<CourseService.CourseResponseDto> getCourses(@AuthenticationPrincipal CustomUserPrincipal principal) {
-        if (principal == null) {
+        if (principal == null || principal.hasRole(User.Role.ADMIN)) {
             return courseService.getAllCourses();
         }
         boolean isLecturer = principal.hasRole(User.Role.LECTURER);

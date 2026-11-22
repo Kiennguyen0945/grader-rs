@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   AsgPill,
   Avatar,
@@ -13,11 +12,12 @@ import {
   fmtShort,
 } from '../components/SharedUI';
 import { LeaderboardPanel } from '../components/LeaderboardPanel';
+import { EnrollStudentsModal } from '../components/EnrollStudentsModal';
 import { useSetCrumb } from '../state/crumb';
 import { useToast } from '../components/Toasts';
 import { data } from '../data';
 import { navigate, useHashQuery } from '../router';
-import type { AssignmentSummary, Course, CourseMember, LeaderboardRow, User } from '../types';
+import type { AssignmentSummary, Course, CourseMember, LeaderboardRow } from '../types';
 
 type LecturerTab = 'overview' | 'assignments' | 'leaderboard' | 'members' | 'settings';
 
@@ -43,10 +43,6 @@ export function LecturerCourseView({ courseId }: { courseId: number }) {
 
   // Enroll student modal state
   const [enrollOpen, setEnrollOpen] = useState(false);
-  const [allUsers, setAllUsers] = useState<User[]>([]);
-  const [usersLoading, setUsersLoading] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState('');
-  const [enrolling, setEnrolling] = useState(false);
 
   // Settings form state
   const [editName, setEditName] = useState('');
@@ -115,45 +111,6 @@ export function LecturerCourseView({ courseId }: { courseId: number }) {
     if (!q) return members;
     return members.filter((m) => `${displayName(m.username)} ${m.username} ${m.role}`.toLowerCase().includes(q));
   }, [members, memberQuery]);
-
-  const unenrolledStudents = useMemo(() => {
-    const enrolledIds = new Set(members.map((m) => m.id));
-    return allUsers
-      .filter((u) => u.role === 'STUDENT' && !enrolledIds.has(u.id))
-      .sort((a, b) => a.username.localeCompare(b.username));
-  }, [allUsers, members]);
-
-  async function openEnrollModal() {
-    setEnrollOpen(true);
-    setSelectedUserId('');
-    setUsersLoading(true);
-    try {
-      const list = await data.users();
-      setAllUsers(list);
-    } catch (err: any) {
-      push(err?.message || 'Could not load users.', 'err');
-    } finally {
-      setUsersLoading(false);
-    }
-  }
-
-  async function handleEnrollSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const uid = Number(selectedUserId);
-    if (!uid || enrolling) return;
-    setEnrolling(true);
-    try {
-      const updated = await data.enrollMember(courseId, uid);
-      setMembers(updated);
-      data.leaderboard(courseId).then(setBoardPreview).catch(() => {});
-      push('Student enrolled in course.', 'ok');
-      setEnrollOpen(false);
-    } catch (err: any) {
-      push(err?.message || 'Could not enroll student.', 'err');
-    } finally {
-      setEnrolling(false);
-    }
-  }
 
   async function handleExportCourse() {
     if (!course || exportingCourse) return;
@@ -507,8 +464,8 @@ export function LecturerCourseView({ courseId }: { courseId: number }) {
             <span className="mut small mono">
               {students.length} STUDENT{students.length === 1 ? '' : 'S'} ENROLLED
             </span>
-            <button className="btn btn-primary" onClick={openEnrollModal}>
-              + Enroll student
+            <button className="btn btn-primary" onClick={() => setEnrollOpen(true)}>
+              + Enroll students
             </button>
           </div>
 
@@ -617,61 +574,17 @@ export function LecturerCourseView({ courseId }: { courseId: number }) {
         </div>
       )}
 
-      {enrollOpen &&
-        createPortal(
-          <>
-            <div className="overlay on" onClick={() => setEnrollOpen(false)} />
-            <div className="modal on" role="dialog" aria-modal="true" aria-labelledby="enroll-title">
-              <form onSubmit={handleEnrollSubmit}>
-                <div className="mhead">
-                  <h3 id="enroll-title">Enroll student in {course.code}</h3>
-                  <button type="button" className="iconbtn" aria-label="Close" onClick={() => setEnrollOpen(false)}>
-                    ✕
-                  </button>
-                </div>
-                <div className="mbody">
-                  {usersLoading ? (
-                    <p className="mut small">
-                      <span className="spin" /> Loading students…
-                    </p>
-                  ) : unenrolledStudents.length === 0 ? (
-                    <p className="mut small">All existing student accounts are already enrolled in this course.</p>
-                  ) : (
-                    <div className="field" style={{ marginBottom: 0 }}>
-                      <label htmlFor="enroll-select">Select student</label>
-                      <select
-                        id="enroll-select"
-                        value={selectedUserId}
-                        onChange={(e) => setSelectedUserId(e.target.value)}
-                        required
-                      >
-                        <option value="">Choose a student…</option>
-                        {unenrolledStudents.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {displayName(u.username)} (@{u.username})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-                <div className="mfoot">
-                  <button type="button" className="btn btn-ghost" onClick={() => setEnrollOpen(false)}>
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={enrolling || !selectedUserId || unenrolledStudents.length === 0}
-                  >
-                    {enrolling ? 'Enrolling…' : 'Enroll student'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </>,
-          document.body,
-        )}
+      <EnrollStudentsModal
+        open={enrollOpen}
+        courseId={course.id}
+        courseCode={course.code}
+        members={members}
+        onClose={() => setEnrollOpen(false)}
+        onUpdated={(updated) => {
+          setMembers(updated);
+          data.leaderboard(courseId).then(setBoardPreview).catch(() => {});
+        }}
+      />
     </section>
   );
 }

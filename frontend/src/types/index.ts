@@ -146,6 +146,15 @@ export interface CourseMember {
   role: User['role'];
 }
 
+/** `POST /api/courses/{courseId}/members/import` — ImportMembersResponseDto */
+export interface ImportMembersResult {
+  createdCount: number;
+  enrolledCount: number;
+  alreadyEnrolledCount: number;
+  errors: string[];
+  members: CourseMember[];
+}
+
 export interface CourseLeaderboardEntry {
   rank: number;
   userId: number;
