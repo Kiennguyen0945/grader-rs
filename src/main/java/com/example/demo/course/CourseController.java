@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.example.demo.user.CustomUserPrincipal;
 import com.example.demo.user.User;
@@ -75,6 +76,15 @@ public class CourseController {
             @PathVariable Long id,
             @RequestBody AddMemberRequest request) {
         return courseService.enrollUser(id, request.userId());
+    }
+
+    /** Bulk-enrolls students from a CSV roster (username[,password]), auto-creating missing STUDENT accounts. */
+    @PostMapping(value = "/{courseId}/members/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CourseService.ImportMembersResponseDto importCourseMembers(
+            @PathVariable Long courseId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "defaultPassword", required = false) String defaultPassword) {
+        return courseService.importMembersCsv(courseId, file, defaultPassword);
     }
 
     @DeleteMapping("/{id}")

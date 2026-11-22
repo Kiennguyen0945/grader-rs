@@ -51,7 +51,7 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/users").hasAnyRole("ADMIN", "LECTURER")
                     // Course + enrolment management.
                     .requestMatchers(HttpMethod.POST, "/api/courses").hasAnyRole("ADMIN", "LECTURER")
-                    .requestMatchers(HttpMethod.POST, "/api/courses/*/members").hasAnyRole("ADMIN", "LECTURER")
+                    .requestMatchers(HttpMethod.POST, "/api/courses/*/members/**").hasAnyRole("ADMIN", "LECTURER")
                     .requestMatchers(HttpMethod.GET, "/api/courses/*/results/export").hasAnyRole("ADMIN", "LECTURER")
                     .requestMatchers(HttpMethod.PATCH, "/api/courses/**").hasAnyRole("ADMIN", "LECTURER")
                     .requestMatchers(HttpMethod.DELETE, "/api/courses/**").hasAnyRole("ADMIN", "LECTURER")

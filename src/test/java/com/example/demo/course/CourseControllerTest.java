@@ -172,5 +172,29 @@ class CourseControllerTest {
                         .contentType("text/csv;charset=UTF-8"));
     }
 
+    @Test
+    void importCourseMembers_returnsSummary() throws Exception {
+        Long courseId = 1L;
+        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+                "file",
+                "roster.csv",
+                "text/csv",
+                "username,password\nstudent1,Pass123\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        );
+        CourseService.ImportMembersResponseDto response = new CourseService.ImportMembersResponseDto(
+                1, 1, 0, List.of(), List.of()
+        );
+        when(courseService.importMembersCsv(eq(courseId), any(), eq("Init123"))).thenReturn(response);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/courses/" + courseId + "/members/import")
+                        .file(file)
+                        .param("defaultPassword", "Init123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdCount").value(1))
+                .andExpect(jsonPath("$.enrolledCount").value(1))
+                .andExpect(jsonPath("$.alreadyEnrolledCount").value(0));
+    }
+
 
 }

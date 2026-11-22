@@ -8,23 +8,37 @@ import com.example.demo.user.User;
 import com.example.demo.user.UserRepository;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class CourseService {
+    private static final String DEFAULT_IMPORT_PASSWORD = "student123";
+
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final CourseUserRepository courseUserRepository;
+    private final PasswordEncoder passwordEncoder;
     public CourseService(
             CourseRepository courseRepository,
             UserRepository userRepository,
-            CourseUserRepository courseUserRepository) {
+            CourseUserRepository courseUserRepository,
+            PasswordEncoder passwordEncoder) {
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
         this.courseUserRepository = courseUserRepository;
+        this.passwordEncoder = passwordEncoder;
     }
     @Transactional
     public CourseResponseDto createCourse (
@@ -111,6 +125,133 @@ public class CourseService {
                 .map(MemberResponseDto::fromEntity)
                 .toList();
     }
+
+    /**
+     * Bulk enrolls students from a 1- or 2-column CSV (username[,password]).
+     * Existing STUDENT accounts are enrolled without modifying their passwords;
+     * unknown usernames are auto-created as STUDENT accounts.
+     */
+    @Transactional
+    public ImportMembersResponseDto importMembersCsv(
+            Long courseId,
+            MultipartFile file,
+            String defaultPassword) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found."));
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CSV file is required.");
+        }
+
+        String fallbackPassword = (defaultPassword == null || defaultPassword.isBlank())
+                ? DEFAULT_IMPORT_PASSWORD
+                : defaultPassword.trim();
+
+        int createdCount = 0;
+        int enrolledCount = 0;
+        int alreadyEnrolledCount = 0;
+        List<String> errors = new ArrayList<>();
+        Set<Long> enrolledInBatch = new HashSet<>();
+
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
+            String rawLine;
+            int lineNum = 0;
+            boolean checkedHeader = false;
+            while ((rawLine = reader.readLine()) != null) {
+                lineNum++;
+                String line = lineNum == 1 && rawLine.startsWith("\uFEFF")
+                        ? rawLine.substring(1)
+                        : rawLine;
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                String[] parts = line.split(",", -1);
+                String username = stripQuotes(parts[0]).trim();
+                String rowPassword = parts.length > 1 ? stripQuotes(parts[1]).trim() : "";
+
+                if (!checkedHeader) {
+                    checkedHeader = true;
+                    if (username.equalsIgnoreCase("username")
+                            || username.equalsIgnoreCase("student")
+                            || username.equalsIgnoreCase("student_id")) {
+                        continue;
+                    }
+                }
+
+                if (username.isEmpty()) {
+                    errors.add("Row " + lineNum + ": empty username");
+                    continue;
+                }
+
+                Optional<User> existingOpt = userRepository.findByUsername(username);
+                User user;
+                if (existingOpt.isEmpty()) {
+                    String passwordToEncode = rowPassword.isEmpty() ? fallbackPassword : rowPassword;
+                    user = userRepository.save(new User(
+                            username,
+                            User.Role.STUDENT,
+                            User.Status.ACTIVE,
+                            passwordEncoder.encode(passwordToEncode)
+                    ));
+                    createdCount++;
+                } else {
+                    user = existingOpt.get();
+                    if (user.getRole() != User.Role.STUDENT) {
+                        errors.add("Row " + lineNum + ": '" + username + "' is not a STUDENT account");
+                        continue;
+                    }
+                }
+
+                boolean alreadyLinked = (user.getId() != null && enrolledInBatch.contains(user.getId()))
+                        || (user.getId() != null && courseUserRepository.existsByCourseIdAndUserId(courseId, user.getId()));
+                if (alreadyLinked) {
+                    alreadyEnrolledCount++;
+                    continue;
+                }
+
+                course.addUser(user);
+                if (user.getId() != null) {
+                    enrolledInBatch.add(user.getId());
+                }
+                enrolledCount++;
+            }
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not read CSV file.");
+        }
+
+        if (enrolledCount > 0) {
+            courseRepository.save(course);
+        }
+
+        List<MemberResponseDto> members = courseUserRepository.findByCourseId(courseId).stream()
+                .map(CourseUser::getUser)
+                .map(MemberResponseDto::fromEntity)
+                .toList();
+
+        return new ImportMembersResponseDto(
+                createdCount,
+                enrolledCount,
+                alreadyEnrolledCount,
+                errors,
+                members
+        );
+    }
+
+    private static String stripQuotes(String value) {
+        String s = value.trim();
+        if (s.length() >= 2 && s.startsWith("\"") && s.endsWith("\"")) {
+            return s.substring(1, s.length() - 1).replace("\"\"", "\"");
+        }
+        return s;
+    }
+
+    public record ImportMembersResponseDto(
+            int createdCount,
+            int enrolledCount,
+            int alreadyEnrolledCount,
+            List<String> errors,
+            List<MemberResponseDto> members) {}
 
     public record MemberResponseDto(Long id, String username, User.Role role) {
         public static MemberResponseDto fromEntity(User user) {
