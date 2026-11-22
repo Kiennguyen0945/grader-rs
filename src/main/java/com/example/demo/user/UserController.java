@@ -1,7 +1,9 @@
 package com.example.demo.user;
 
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.example.demo.courseUser.CourseUserRepository;
 
@@ -43,6 +45,14 @@ public class UserController {
             request.passwordHash()
         );
         return UserSummary.fromEntity(created, 0L);
+    }
+
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UserService.ImportUsersResponseDto importUsers(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "defaultPassword", required = false) String defaultPassword,
+            @RequestParam(value = "defaultRole", required = false) User.Role defaultRole) {
+        return userService.importUsersCsv(file, defaultPassword, defaultRole);
     }
 
     @PatchMapping("/{userId}")

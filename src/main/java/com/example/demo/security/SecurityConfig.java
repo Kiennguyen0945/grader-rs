@@ -49,6 +49,7 @@ public class SecurityConfig {
                     .requestMatchers("/ws/**").permitAll()
                     // Admin-only dashboard & user mutations.
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.POST, "/api/users/import").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.PATCH, "/api/users/**").hasRole("ADMIN")
                     // User management: admins manage accounts, lecturers onboard their students.
                     .requestMatchers(HttpMethod.POST, "/api/users").hasAnyRole("ADMIN", "LECTURER")
