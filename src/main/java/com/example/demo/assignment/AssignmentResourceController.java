@@ -35,9 +35,10 @@ public class AssignmentResourceController {
     public AssignmentService.AssignmentDetailResponseDto fetchSingleAssignment(
             @PathVariable Long assignmentId,
             @AuthenticationPrincipal CustomUserPrincipal principal) {
-        boolean isLecturer = principal != null && principal.hasRole(User.Role.LECTURER);
+        boolean isStaff = principal != null
+                && (principal.hasRole(User.Role.LECTURER) || principal.hasRole(User.Role.ADMIN));
         Long userId = principal != null ? principal.getId() : null;
-        return assignmentService.fetchAssignmentWorkspaceDetail(assignmentId, userId, isLecturer);
+        return assignmentService.fetchAssignmentWorkspaceDetail(assignmentId, userId, isStaff);
     }
 
 

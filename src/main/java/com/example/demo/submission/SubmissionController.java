@@ -53,12 +53,13 @@ public class SubmissionController {
             @PathVariable Long assignmentId,
             @AuthenticationPrincipal CustomUserPrincipal principal
     ) {
-        boolean isLecturer = principal != null && principal.hasRole(User.Role.LECTURER);
+        boolean isStaff = principal != null
+                && (principal.hasRole(User.Role.LECTURER) || principal.hasRole(User.Role.ADMIN));
         Long userId = principal != null ? principal.getId() : null;
         return submissionService.getSubmissionsByAssignmentId(
             assignmentId,
             userId,
-            isLecturer
+            isStaff
         );
     }
 
@@ -67,9 +68,10 @@ public class SubmissionController {
             @PathVariable Long submissionId,
             @AuthenticationPrincipal CustomUserPrincipal principal
     ) {
-        boolean isLecturer = principal != null && principal.hasRole(User.Role.LECTURER);
+        boolean isStaff = principal != null
+                && (principal.hasRole(User.Role.LECTURER) || principal.hasRole(User.Role.ADMIN));
         Long userId = principal != null ? principal.getId() : null;
-        return submissionService.getSubmissionDetail(submissionId, userId, isLecturer);
+        return submissionService.getSubmissionDetail(submissionId, userId, isStaff);
     }
 
     public record CreateSubmissionRequest(

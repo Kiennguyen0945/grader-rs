@@ -1,42 +1,108 @@
 #!/usr/bin/env python3
 """
-Seed the grader with a demo dataset using only the public HTTP API.
+Seed Grader-RS with a clean, demo-aligned dataset through the public HTTP API.
 
 Usage:
-    docker compose -f docker-compose.dev.yaml up -d      # backend on :8080
     python3 docs/seed/seed_demo.py
 
+Requires the bootstrap admin account (admin / admin123) to exist in the database.
 Creates:
-    - lecturer  lan.pham                                  / demo1234
-    - students  minh.tran, an.nguyen, thu.vo, duc.hoang    / demo1234
-    - course    CS201 Data Structures (lecturer owns it, all four students enrolled)
-    - LAB 3 "Linked list"  PUBLISHED, 3 attempts, 2 public + 3 private tests
-    - LAB 4 "Binary search tree" DRAFT (so the lecturer dashboard shows a draft)
-
-The script is idempotent: it looks up existing users/courses/assignments by name
-and reuses them instead of failing on the unique constraints.
+    - lecturer : lan.pham / demo1234
+    - students : minh.tran, thu.vo, huy.le, an.nguyen, duc.hoang / demo1234 (enrolled in CS201)
+    - unenrolled student : bao.dang / demo1234 (for live Lecturer enroll demo)
+    - CS201 (Data Structures & Algorithms):
+        - LAB1: Sum Two Numbers (CLOSED after seeding starter submissions)
+        - LAB2: Echo Input (PUBLISHED, Java + Python, limit=99, 2 public + 3 hidden tests)
+        - LAB3: Binary Search Tree (DRAFT)
+    - CS101 (Introduction to Programming):
+        - HW1: Hello World (PUBLISHED, Java + Python, 2 public + 1 hidden test)
 """
 
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
 BASE = os.environ.get("GRADER_API", "http://localhost:8080/api")
-DEBUG = os.environ.get("SEED_DEBUG") == "1"
+ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
+ADMIN_PASS = os.environ.get("ADMIN_PASS", "admin123")
 PASSWORD = "demo1234"
+DEBUG = os.environ.get("SEED_DEBUG") == "1"
 
 LECTURER = "lan.pham"
-STUDENTS = ["minh.tran", "an.nguyen", "thu.vo", "duc.hoang"]
-COURSE = {
-    "code": "CS201",
-    "courseName": "Data Structures",
-    "description": "Lists, trees, hashing, and the cost of each.",
-}
+CS201_STUDENTS = ["minh.tran", "thu.vo", "huy.le", "an.nguyen", "duc.hoang"]
+CS101_STUDENTS = ["minh.tran", "an.nguyen"]
+UNENROLLED_STUDENTS = ["bao.dang"]
 
-ECHO_SOURCE = """import java.io.*;
+# --- LAB1: Sum Two Numbers ---
+LAB1_TESTS = [
+    {"name": "Sample: Small Integers", "input": "3 5\n", "expectedOutput": "8", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Sample: Negative Numbers", "input": "-4 10\n", "expectedOutput": "6", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Zero Boundary", "input": "0 0\n", "expectedOutput": "0", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Large Values", "input": "100000 250000\n", "expectedOutput": "350000", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+]
+
+LAB1_GOOD_JAVA = """import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Scanner sc = new Scanner(System.in);
+    long a = sc.nextLong();
+    long b = sc.nextLong();
+    System.out.println(a + b);
+  }
+}
+"""
+
+LAB1_GOOD_PY = """import sys
+parts = sys.stdin.read().split()
+print(int(parts[0]) + int(parts[1]))
+"""
+
+LAB1_PARTIAL_JAVA = """import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Scanner sc = new Scanner(System.in);
+    int a = sc.nextInt();
+    int b = sc.nextInt();
+    if (a < 0 || a > 1000) {
+      System.out.println(0);
+    } else {
+      System.out.println(a + b);
+    }
+  }
+}
+"""
+
+COMPILE_ERR_JAVA = """public class Main {
+  public static void main(String[] args) { syntax error here }
+}
+"""
+
+# --- LAB2: Echo Input (main live demo lab) ---
+LAB2_TESTS = [
+    {"name": "Sample: Basic Echo", "input": "hello world\n", "expectedOutput": "hello world", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Sample: Multi-line Echo", "input": "line1\nline2\n", "expectedOutput": "line1\nline2", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Numeric Stream", "input": "10 20 30\n40 50\n", "expectedOutput": "10 20 30\n40 50", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Symbols & Spaces", "input": "Grader-RS :: K8s + RabbitMQ\n", "expectedOutput": "Grader-RS :: K8s + RabbitMQ", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: 10 Lines", "input": "\n".join(f"row-{i}" for i in range(1, 11)) + "\n",
+     "expectedOutput": "\n".join(f"row-{i}" for i in range(1, 11)), "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+]
+
+LAB2_GOOD_JAVA = """import java.io.*;
 
 public class Main {
   public static void main(String[] args) throws Exception {
@@ -49,51 +115,21 @@ public class Main {
 }
 """
 
-WRONG_SOURCE = """public class Main {
+LAB2_WRONG_JAVA = """public class Main {
   public static void main(String[] args) {
-    System.out.println("nope");
+    System.out.println("wrong output");
   }
 }
 """
 
-BROKEN_SOURCE = """public class Main {
-  public static void main(String[] args) { syntax error }
-}
+LAB2_RUNTIME_ERR_PY = """raise RuntimeError("boom")
 """
 
-# Passes every seeded test: echoes input, prints EMPTY when there is no input.
-GOOD_SOURCE = """import java.io.*;
-import java.util.*;
-
-public class Main {
-  public static void main(String[] args) throws Exception {
-    BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
-    List<String> lines = new ArrayList<>();
-    String line;
-    while ((line = br.readLine()) != null) {
-      lines.add(line);
-    }
-    if (lines.isEmpty()) {
-      System.out.println("EMPTY");
-      return;
-    }
-    for (String l : lines) {
-      System.out.println(l);
-    }
-  }
-}
-"""
-
-TESTS = [
-    {"name": "sample-append", "input": "hello\nworld\n", "expectedOutput": "hello\nworld", "isPublic": True,
+# --- HW1: CS101 Hello World ---
+HW1_TESTS = [
+    {"name": "Sample: Greeting", "input": "Alice\n", "expectedOutput": "Hello, Alice!", "isPublic": True,
      "timeLimitMs": 2000, "memoryLimitKib": 262144},
-    {"name": "sample-reverse", "input": "a\nb\n", "expectedOutput": "a\nb", "isPublic": True,
-     "timeLimitMs": 2000, "memoryLimitKib": 262144},
-    {"name": "edge-empty", "input": "", "expectedOutput": "EMPTY", "isPublic": False,
-     "timeLimitMs": 2000, "memoryLimitKib": 262144},
-    {"name": "duplicates", "input": "4\n4\n", "expectedOutput": "4\n4", "isPublic": False,
-     "timeLimitMs": 2000, "memoryLimitKib": 262144},
-    {"name": "stress", "input": "x\n" * 10, "expectedOutput": ("x\n" * 10).strip(), "isPublic": False,
+    {"name": "Hidden: Second Name", "input": "Bob\n", "expectedOutput": "Hello, Bob!", "isPublic": False,
      "timeLimitMs": 2000, "memoryLimitKib": 262144},
 ]
 
@@ -120,146 +156,211 @@ def call(method, path, body=None, token=None):
             return err.code, raw
 
 
-def ensure_user(username, role):
-    """Requires SEED_TOKEN (a lecturer/admin JWT) once endpoint authorization is enabled."""
-    token = os.environ.get("SEED_TOKEN")
-    status, users = call("GET", "/users", token=token)
-    if status != 200:
-        sys.exit(
-            f"cannot list users ({status}). Start the backend with authorization disabled, or\n"
-            "export SEED_TOKEN=<a lecturer/admin access token> and run again."
-        )
-    for user in users:
-        if user["username"] == username:
-            print(f"  = user {username:<12} id={user['id']} ({user['role']})")
-            return user["id"]
-    status, user = call(
-        "POST", "/users", {"username": username, "role": role, "passwordHash": PASSWORD}, token
-    )
-    if status not in (200, 201):
-        sys.exit(f"cannot create user {username}: {status} {user}")
-    print(f"  + user {username:<12} id={user['id']} ({user['role']})")
-    return user["id"]
-
-
-def login(username):
-    status, res = call("POST", "/auth/login", {"username": username, "password": PASSWORD})
+def login(username, password=PASSWORD):
+    status, res = call("POST", "/auth/login", {"username": username, "password": password})
     if status != 200:
         sys.exit(f"login failed for {username}: {status} {res}")
     return res["accessToken"]
 
 
-def ensure_course(lecturer_id, token):
-    # Authenticated listing shows the lecturer's own courses; fall back to the public
-    # listing when endpoint authorization is disabled for local development.
-    status, courses = call("GET", "/courses", token=token)
+def ensure_user(username, role, admin_token):
+    status, users = call("GET", "/users", token=admin_token)
     if status != 200:
-        status, courses = call("GET", "/courses")
-    for course in courses or []:
-        if course["code"] == COURSE["code"]:
-            print(f"  = course {COURSE['code']} id={course['id']}")
-            call("POST", f"/courses/{course['id']}/members", {"userId": lecturer_id}, token)
-            return course["id"]
-    status, course = call("POST", "/courses", {"userId": lecturer_id, **COURSE}, token)
+        sys.exit(f"cannot list users ({status}): {users}")
+    for u in users:
+        if u["username"] == username:
+            print(f"  = user {username:<12} id={u['id']} ({u['role']})")
+            return u["id"]
+    status, created = call(
+        "POST", "/users", {"username": username, "role": role, "passwordHash": PASSWORD}, admin_token
+    )
     if status not in (200, 201):
-        sys.exit(f"cannot create course: {status} {course}")
-    print(f"  + course {COURSE['code']} id={course['id']}")
-    return course["id"]
+        sys.exit(f"cannot create user {username}: {status} {created}")
+    print(f"  + user {username:<12} id={created['id']} ({created['role']})")
+    return created["id"]
 
 
-def ensure_assignment(course_id, lecturer_id, code, title, status_name, description, days_open, days_close, token):
-    status, assignments = call("GET", f"/courses/{course_id}/assignments", token=token)
-    if status != 200:
-        sys.exit(f"cannot list assignments ({status}): {assignments}")
-    for assignment in assignments or []:
-        if assignment["code"] == code:
-            print(f"  = assignment {code} id={assignment['id']} ({assignment['assignmentStatus']})")
-            return assignment["id"]
+def ensure_course(code, name, desc, lecturer_id, token):
+    status, courses = call("GET", "/courses", token=token)
+    for c in courses or []:
+        if c["code"] == code:
+            print(f"  = course {code} id={c['id']}")
+            return c["id"]
+    status, created = call(
+        "POST", "/courses",
+        {"userId": lecturer_id, "code": code, "courseName": name, "description": desc},
+        token,
+    )
+    if status not in (200, 201):
+        sys.exit(f"cannot create course {code}: {status} {created}")
+    print(f"  + course {code} id={created['id']} ({name})")
+    return created["id"]
 
+
+def enroll(course_id, username, user_id, token):
+    status, _ = call("POST", f"/courses/{course_id}/members", {"userId": user_id}, token)
+    if status in (200, 201):
+        print(f"    + enrolled {username} in course #{course_id}")
+    elif status == 409:
+        print(f"    = {username} already enrolled in course #{course_id}")
+    else:
+        sys.exit(f"cannot enroll {username}: {status}")
+
+
+def ensure_assignment(course_id, lecturer_id, code, title, status_name, desc, limit, days_open, days_close, langs, token):
+    status, items = call("GET", f"/courses/{course_id}/assignments", token=token)
+    for a in items or []:
+        if a["code"] == code:
+            print(f"  = assignment {code} id={a['id']} ({a['assignmentStatus']})")
+            return a["id"]
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     body = {
         "userId": lecturer_id,
         "code": code,
         "title": title,
         "assignmentStatus": status_name,
-        "description": description,
-        "submissionLimit": 3,
+        "description": desc,
+        "submissionLimit": limit,
         "openingTime": (now + timedelta(days=days_open)).isoformat(timespec="seconds"),
         "closingTime": (now + timedelta(days=days_close)).isoformat(timespec="seconds"),
-        "allowedLanguages": ["JAVA"],
+        "allowedLanguages": langs,
     }
-    status, assignment = call("POST", f"/courses/{course_id}/assignments", body, token)
+    status, created = call("POST", f"/courses/{course_id}/assignments", body, token)
     if status not in (200, 201):
-        sys.exit(f"cannot create assignment {code}: {status} {assignment}")
-    print(f"  + assignment {code} id={assignment['id']} ({assignment['assignmentStatus']})")
-    return assignment["id"]
+        sys.exit(f"cannot create assignment {code}: {status} {created}")
+    print(f"  + assignment {code} id={created['id']} ({status_name})")
+    return created["id"]
 
 
-def ensure_tests(assignment_id, token):
+def ensure_tests(assignment_id, tests, token):
     status, existing = call("GET", f"/assignments/{assignment_id}/tests", token=token)
-    have = {test.get("name") for test in existing or []}
-    missing = [test for test in TESTS if test["name"] not in have]
-    for test in missing:
-        status, created = call("POST", f"/assignments/{assignment_id}/tests", test, token)
+    have = {t.get("name") for t in existing or []}
+    added = 0
+    for t in tests:
+        if t["name"] in have:
+            continue
+        status, res = call("POST", f"/assignments/{assignment_id}/tests", t, token)
         if status not in (200, 201):
-            sys.exit(f"cannot create test {test['name']}: {status} {created}")
-    if missing:
-        print(f"  + {len(missing)} test cases created (total now {len(have) + len(missing)})")
-    else:
-        print(f"  = {len(have)} test cases already present")
+            sys.exit(f"cannot create test {t['name']}: {status} {res}")
+        added += 1
+    print(f"    + {added} test(s) added to assignment #{assignment_id} (total {len(have) + added})")
 
 
-def submit(assignment_id, token, source, label):
-    # Student listing is scoped to the caller, so this also keeps the seed idempotent.
-    status, mine = call("GET", f"/assignments/{assignment_id}/submissions", token=token)
+def submit_and_wait(assignment_id, student_token, source, lang, label, wait_done=True):
+    status, mine = call("GET", f"/assignments/{assignment_id}/submissions", token=student_token)
     if status == 200 and mine:
-        print(f"  = {label} already has {len(mine)} submission(s)")
+        print(f"    = {label} already has {len(mine)} submission(s) on assignment #{assignment_id}")
         return
-    status, res = call("POST", f"/assignments/{assignment_id}/submissions", {"sourceCode": source}, token)
+    status, res = call(
+        "POST",
+        f"/assignments/{assignment_id}/submissions",
+        {"sourceCode": source, "programmingLanguage": lang},
+        student_token,
+    )
     if status not in (200, 201):
-        print(f"  ! submission skipped for {label}: {status} {res}")
+        print(f"    ! submission failed for {label}: {status} {res}")
         return
-    print(f"  + submission #{res['submissionId']} by {label} -> {res['status']}")
+    sub_id = res["submissionId"]
+    print(f"    + submitted #{sub_id} by {label} ({lang}) -> {res['status']}", end="", flush=True)
+    if not wait_done:
+        print()
+        return
+    for _ in range(30):
+        time.sleep(1.0)
+        st, detail = call("GET", f"/submissions/{sub_id}", token=student_token)
+        if st == 200 and detail["status"] not in ("QUEUED", "RUNNING"):
+            print(f" -> {detail['status']} (grade={detail.get('grade')})")
+            return
+    print(" -> (still running in worker)")
 
 
 def main():
-    print(f"Seeding {BASE}")
-    lecturer_id = ensure_user(LECTURER, "LECTURER")
-    student_ids = {name: ensure_user(name, "STUDENT") for name in STUDENTS}
+    print(f"Seeding {BASE} ...")
+    admin_token = login(ADMIN_USER, ADMIN_PASS)
+
+    lecturer_id = ensure_user(LECTURER, "LECTURER", admin_token)
+    all_students = CS201_STUDENTS + UNENROLLED_STUDENTS
+    student_ids = {u: ensure_user(u, "STUDENT", admin_token) for u in all_students}
     lecturer_token = login(LECTURER)
 
-    course_id = ensure_course(lecturer_id, lecturer_token)
-    for username, user_id in student_ids.items():
-        status, members = call(
-            "POST", f"/courses/{course_id}/members", {"userId": user_id}, lecturer_token
-        )
-        if status in (200, 201):
-            print(f"  + enrolled {username}")
-        elif status == 409:
-            print(f"  = {username} already enrolled")
-        else:
-            sys.exit(f"cannot enroll {username}: {status} {members}")
+    # Course 1: CS201
+    cs201_id = ensure_course(
+        "CS201",
+        "Data Structures & Algorithms",
+        "Lists, trees, complexity, and automated judging in Java & Python.",
+        lecturer_id,
+        lecturer_token,
+    )
+    for u in CS201_STUDENTS:
+        enroll(cs201_id, u, student_ids[u], lecturer_token)
 
-    lab3 = ensure_assignment(
-        course_id, lecturer_id, "LAB 3", "Linked list", "PUBLISHED",
-        "Implement a singly linked list supporting APPEND, PREPEND, DELETE, REVERSE and PRINT.",
-        days_open=-2, days_close=7, token=lecturer_token)
-    ensure_tests(lab3, lecturer_token)
+    # Course 2: CS101
+    cs101_id = ensure_course(
+        "CS101",
+        "Introduction to Programming",
+        "Foundations of Java and Python: I/O, control flow, functions, and arrays.",
+        lecturer_id,
+        lecturer_token,
+    )
+    for u in CS101_STUDENTS:
+        enroll(cs101_id, u, student_ids[u], lecturer_token)
+
+    # CS201 Assignments
+    lab1_id = ensure_assignment(
+        cs201_id, lecturer_id, "LAB1", "Sum Two Numbers", "PUBLISHED",
+        "Read two integers separated by whitespace and print their sum.",
+        limit=5, days_open=-7, days_close=7, langs=["JAVA", "PYTHON"], token=lecturer_token,
+    )
+    ensure_tests(lab1_id, LAB1_TESTS, lecturer_token)
+
+    lab2_id = ensure_assignment(
+        cs201_id, lecturer_id, "LAB2", "Echo Input (Java & Python)", "PUBLISHED",
+        "Read lines from standard input until EOF and print each line verbatim.\n\nSupports both Java 21 and Python 3.",
+        limit=99, days_open=-2, days_close=7, langs=["JAVA", "PYTHON"], token=lecturer_token,
+    )
+    ensure_tests(lab2_id, LAB2_TESTS, lecturer_token)
+
     ensure_assignment(
-        course_id, lecturer_id, "LAB 4", "Binary search tree", "DRAFT",
-        "Insert, search, height and in-order traversal for a BST. Draft: visible to staff only.",
-        days_open=1, days_close=14, token=lecturer_token)
+        cs201_id, lecturer_id, "LAB3", "Binary Search Tree", "DRAFT",
+        "Implement insert, search, and in-order traversal for a BST. Currently in DRAFT — ready to publish live.",
+        limit=5, days_open=1, days_close=14, langs=["JAVA", "PYTHON"], token=lecturer_token,
+    )
 
-    tokens = {name: login(name) for name in STUDENTS}
-    submit(lab3, tokens["minh.tran"], ECHO_SOURCE, "minh.tran")
-    submit(lab3, tokens["thu.vo"], GOOD_SOURCE, "thu.vo")
-    submit(lab3, tokens["an.nguyen"], WRONG_SOURCE, "an.nguyen")
-    submit(lab3, tokens["duc.hoang"], BROKEN_SOURCE, "duc.hoang")
+    # CS101 Assignment
+    hw1_id = ensure_assignment(
+        cs101_id, lecturer_id, "HW1", "Greeting Program", "PUBLISHED",
+        "Read a single name from standard input and print `Hello, <name>!`.",
+        limit=10, days_open=-1, days_close=10, langs=["JAVA", "PYTHON"], token=lecturer_token,
+    )
+    ensure_tests(hw1_id, HW1_TESTS, lecturer_token)
 
-    print("\nDone. Sign in at http://localhost:3000 (or :80 via compose):")
-    print(f"  lecturer  {LECTURER} / {PASSWORD}")
-    print("  students  " + ", ".join(STUDENTS) + f" / {PASSWORD}")
-    print(f"  course CS201 id={course_id}, assignment LAB 3 id={lab3}")
+    # Seed starter submissions on LAB1 (ordered sequentially to show earliest-achievement tie-breaker)
+    student_tokens = {u: login(u) for u in CS201_STUDENTS}
+    print("\nSeeding LAB1 submissions (will close LAB1 afterwards)...")
+    submit_and_wait(lab1_id, student_tokens["thu.vo"], LAB1_GOOD_JAVA, "JAVA", "thu.vo (LAB1)")
+    submit_and_wait(lab1_id, student_tokens["huy.le"], LAB1_GOOD_PY, "PYTHON", "huy.le (LAB1)")
+    submit_and_wait(lab1_id, student_tokens["an.nguyen"], LAB1_PARTIAL_JAVA, "JAVA", "an.nguyen (LAB1)")
+    submit_and_wait(lab1_id, student_tokens["minh.tran"], LAB1_PARTIAL_JAVA, "JAVA", "minh.tran (LAB1)")
+    submit_and_wait(lab1_id, student_tokens["duc.hoang"], COMPILE_ERR_JAVA, "JAVA", "duc.hoang (LAB1)")
+
+    # Mark LAB1 CLOSED after grading finishes
+    call("PATCH", f"/assignments/{lab1_id}", {"assignmentStatus": "CLOSED"}, lecturer_token)
+    print(f"  * LAB1 (#{lab1_id}) marked CLOSED")
+
+    # Seed starter submissions on LAB2
+    print("\nSeeding LAB2 submissions...")
+    submit_and_wait(lab2_id, student_tokens["thu.vo"], LAB2_GOOD_JAVA, "JAVA", "thu.vo (LAB2)")
+    submit_and_wait(lab2_id, student_tokens["an.nguyen"], LAB2_WRONG_JAVA, "JAVA", "an.nguyen (LAB2)")
+    submit_and_wait(lab2_id, student_tokens["duc.hoang"], LAB2_RUNTIME_ERR_PY, "PYTHON", "duc.hoang (LAB2)")
+    submit_and_wait(lab2_id, student_tokens["minh.tran"], LAB2_WRONG_JAVA, "JAVA", "minh.tran (LAB2)")
+
+    print("\n=== Demo Seed Complete ===")
+    print(f"  Admin     : {ADMIN_USER} / {ADMIN_PASS}")
+    print(f"  Lecturer  : {LECTURER} / {PASSWORD}")
+    print(f"  Students  : {', '.join(CS201_STUDENTS)} / {PASSWORD}")
+    print(f"  Unenrolled: {', '.join(UNENROLLED_STUDENTS)} / {PASSWORD}")
+    print(f"  CS201 id={cs201_id} (LAB1 id={lab1_id} CLOSED, LAB2 id={lab2_id} PUBLISHED)")
+    print(f"  CS101 id={cs101_id} (HW1 id={hw1_id} PUBLISHED)")
 
 
 if __name__ == "__main__":
