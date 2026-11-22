@@ -14,7 +14,12 @@ export type Route =
   | { name: 'teach-assignment'; assignmentId: number }
   | { name: 'teach-tests'; assignmentId: number }
   | { name: 'teach-queue'; assignmentId: number }
-  | { name: 'teach-review'; submissionId: number };
+  | { name: 'teach-review'; submissionId: number }
+  /* admin routes */
+  | { name: 'admin' }
+  | { name: 'admin-users' }
+  | { name: 'admin-courses' }
+  | { name: 'admin-course'; courseId: number };
 
 export function parseRoute(hash: string): Route {
   const clean = (hash || '')
@@ -23,6 +28,17 @@ export function parseRoute(hash: string): Route {
     .replace(/^\/+/, '');
   const parts = clean.split('/').filter(Boolean);
   if (parts.length === 0) return { name: 'dashboard' };
+
+  if (parts[0] === 'admin') {
+    if (parts.length === 1) return { name: 'admin' };
+    if (parts[1] === 'users') return { name: 'admin-users' };
+    if (parts[1] === 'courses' && parts[2]) {
+      const courseId = Number(parts[2]);
+      if (Number.isFinite(courseId)) return { name: 'admin-course', courseId };
+    }
+    if (parts[1] === 'courses') return { name: 'admin-courses' };
+    return { name: 'admin' };
+  }
 
   if (parts[0] === 'teach') {
     if (parts.length === 1) return { name: 'teach' };
@@ -64,8 +80,9 @@ export function parseRoute(hash: string): Route {
   return { name: 'dashboard' };
 }
 
-/** Teaching routes only render for lecturers; student routes only for students. */
+/** Teaching routes only render for lecturers/admins; student routes only for students. */
 export const isTeachRoute = (route: Route) => route.name.startsWith('teach');
+export const isAdminRoute = (route: Route) => route.name.startsWith('admin');
 
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));

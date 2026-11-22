@@ -4,7 +4,7 @@ import { ToastProvider } from './components/Toasts';
 import { AuthProvider, useAuth } from './state/auth';
 import { CrumbProvider } from './state/crumb';
 import { ThemeProvider } from './state/theme';
-import { isTeachRoute, useRoute, type Route } from './router';
+import { isAdminRoute, isTeachRoute, useRoute, type Route } from './router';
 import { LoginView } from './views/LoginView';
 import { DashboardView } from './views/DashboardView';
 import { CoursesView } from './views/CoursesView';
@@ -17,9 +17,17 @@ import { AssignmentEditorView } from './views/AssignmentEditorView';
 import { TestCasesView } from './views/TestCasesView';
 import { ReviewQueueView } from './views/ReviewQueueView';
 import { SubmissionReviewView } from './views/SubmissionReviewView';
+import { AdminDashboardView } from './views/AdminDashboardView';
+import { AdminUsersView } from './views/AdminUsersView';
+import { AdminCoursesView } from './views/AdminCoursesView';
 
 /** Maps a route onto the sidebar highlight. */
-function sectionFor(name: Route['name']): ShellSection {
+function sectionFor(name: Route['name'], isAdmin: boolean): ShellSection {
+  if (isAdmin) {
+    if (name === 'admin') return 'admin';
+    if (name === 'admin-users') return 'admin-users';
+    return 'admin-courses';
+  }
   switch (name) {
     case 'course':
       return 'courses';
@@ -37,8 +45,9 @@ function Root() {
   const { session, logout } = useAuth();
   const route = useRoute();
   const signedIn = Boolean(session);
+  const isAdmin = session?.roles?.includes('ROLE_ADMIN') ?? false;
   const isLecturer = session?.roles?.includes('ROLE_LECTURER') ?? false;
-  const home = isLecturer ? '#/teach' : '#/dashboard';
+  const home = isAdmin ? '#/admin' : isLecturer ? '#/teach' : '#/dashboard';
 
   useEffect(() => {
     if (!window.location.hash) window.location.hash = home;
@@ -59,18 +68,25 @@ function Root() {
       window.location.hash = home;
       return;
     }
-    // Students never land on teaching screens; lecturers never land on student ones.
-    if (isLecturer && !isTeachRoute(route)) {
-      window.location.hash = '#/teach';
-    } else if (!isLecturer && isTeachRoute(route)) {
+    // Role-based route guards: admins can access admin + course/teaching views;
+    // lecturers only teaching views; students only student views.
+    if (isAdmin) {
+      if (!isAdminRoute(route) && !isTeachRoute(route)) {
+        window.location.hash = '#/admin';
+      }
+    } else if (isLecturer) {
+      if (!isTeachRoute(route)) {
+        window.location.hash = '#/teach';
+      }
+    } else if (isTeachRoute(route) || isAdminRoute(route)) {
       window.location.hash = '#/dashboard';
     }
-  }, [signedIn, isLecturer, route, home]);
+  }, [signedIn, isAdmin, isLecturer, route, home]);
 
   if (!signedIn) return <LoginView />;
 
   return (
-    <Shell active={sectionFor(route.name)}>
+    <Shell active={sectionFor(route.name, isAdmin)}>
       {route.name === 'dashboard' && <DashboardView />}
       {route.name === 'courses' && <CoursesView />}
       {route.name === 'course' && <CourseDetailView courseId={route.courseId} />}
@@ -89,6 +105,11 @@ function Root() {
       {route.name === 'teach-tests' && <TestCasesView assignmentId={route.assignmentId} />}
       {route.name === 'teach-queue' && <ReviewQueueView assignmentId={route.assignmentId} />}
       {route.name === 'teach-review' && <SubmissionReviewView submissionId={route.submissionId} />}
+
+      {route.name === 'admin' && <AdminDashboardView />}
+      {route.name === 'admin-users' && <AdminUsersView />}
+      {route.name === 'admin-courses' && <AdminCoursesView />}
+      {route.name === 'admin-course' && <LecturerCourseView courseId={route.courseId} />}
     </Shell>
   );
 }

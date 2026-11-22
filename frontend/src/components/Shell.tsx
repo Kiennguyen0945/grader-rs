@@ -15,6 +15,15 @@ const GridIcon = ({ size = 17 }: { size?: number }) => (
   </svg>
 );
 
+const UsersIcon = ({ size = 17 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+    <circle cx="17" cy="9" r="2.5" />
+    <path d="M16.5 14.5A5 5 0 0 1 21.5 20" />
+  </svg>
+);
+
 function Ambient() {
   return (
     <div className="ambient" aria-hidden="true">
@@ -43,7 +52,10 @@ export type ShellSection =
   | 'teach-course'
   | 'teach-tests'
   | 'teach-queue'
-  | 'teach-review';
+  | 'teach-review'
+  | 'admin'
+  | 'admin-users'
+  | 'admin-courses';
 
 export function Shell({ active, children }: { active: ShellSection; children: React.ReactNode }) {
   const { session, logout } = useAuth();
@@ -84,7 +96,13 @@ export function Shell({ active, children }: { active: ShellSection; children: Re
   const username = session?.username ?? 'student';
   const name = displayName(username);
   const role = (session?.roles[0] ?? 'ROLE_STUDENT').replace('ROLE_', '');
+  const isAdmin = session?.roles?.includes('ROLE_ADMIN') ?? false;
   const isLecturer = session?.roles?.includes('ROLE_LECTURER') ?? false;
+  const avatarRole: 'student' | 'lecturer' | 'admin' = isAdmin
+    ? 'admin'
+    : isLecturer
+      ? 'lecturer'
+      : 'student';
 
   const navItem = (target: ShellSection, label: string, icon: React.ReactNode, href: string) => (
     <a className={active === target ? 'navitem on' : 'navitem'} href={`#${href}`} style={{ textDecoration: 'none' }}>
@@ -108,7 +126,14 @@ export function Shell({ active, children }: { active: ShellSection; children: Re
             </div>
           </div>
           <nav id="sidenav">
-            {isLecturer ? (
+            {isAdmin ? (
+              <>
+                <div className="navsec">administration</div>
+                {navItem('admin', 'Dashboard', <GridIcon />, '/admin')}
+                {navItem('admin-users', 'Users', <UsersIcon />, '/admin/users')}
+                {navItem('admin-courses', 'Courses', <Book />, '/admin/courses')}
+              </>
+            ) : isLecturer ? (
               <>
                 <div className="navsec">teaching</div>
                 {navItem('teach', 'Dashboard', <GridIcon />, '/teach')}
@@ -125,7 +150,7 @@ export function Shell({ active, children }: { active: ShellSection; children: Re
           </nav>
           <div className="side-foot">
             <div className="userchip" id="userchip">
-              <Avatar name={name} size={32} />
+              <Avatar name={name} size={32} role={avatarRole} />
               <div style={{ minWidth: 0 }}>
                 <div className="un">{name}</div>
                 <div className="um">

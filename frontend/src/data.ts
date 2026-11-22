@@ -3,6 +3,8 @@ import { displayName, fmtAgo, initialsOf } from './components/SharedUI';
 import { isDemo } from './dev/demo';
 import * as demo from './dev/fixtures';
 import type {
+  AdminCourseSummary,
+  AdminOverview,
   AssignmentDetail,
   AssignmentSummary,
   Course,
@@ -91,6 +93,37 @@ export const data = {
   async users(): Promise<User[]> {
     if (isDemo()) return [];
     return apiRequest<User[]>('/users');
+  },
+
+  async createUser(input: {
+    username: string;
+    role: User['role'];
+    password: string;
+  }): Promise<User> {
+    if (isDemo()) throw new Error('Creating users requires the live backend.');
+    return apiRequest<User>('/users', {
+      method: 'POST',
+      body: { username: input.username, role: input.role, passwordHash: input.password },
+    });
+  },
+
+  async updateUser(
+    userId: number,
+    patch: { role?: User['role']; status?: 'ACTIVE' | 'LOCKED' | 'INACTIVE'; password?: string },
+  ): Promise<User> {
+    if (isDemo()) throw new Error('Updating users requires the live backend.');
+    return apiRequest<User>(`/users/${userId}`, {
+      method: 'PATCH',
+      body: patch,
+    });
+  },
+
+  async adminOverview(): Promise<AdminOverview> {
+    return apiRequest<AdminOverview>('/admin/overview');
+  },
+
+  async adminCourses(): Promise<AdminCourseSummary[]> {
+    return apiRequest<AdminCourseSummary[]>('/admin/courses');
   },
 
   async course(courseId: number): Promise<Course> {

@@ -131,12 +131,54 @@ export interface LoginResponse {
   accessToken: string;
 }
 
-/** `GET /api/users` (only used for display labels in demo mode) */
+/** `GET /api/users` — UserSummary */
 export interface User {
   id: number;
   username: string;
   role: 'ADMIN' | 'LECTURER' | 'STUDENT';
-  status?: string;
+  status?: 'ACTIVE' | 'INACTIVE' | 'LOCKED' | string;
+  courseCount?: number;
+}
+
+export interface AdminSubmissionItem {
+  submissionId: number;
+  courseId: number;
+  courseCode: string;
+  assignmentId: number;
+  assignmentCode: string;
+  username: string;
+  attemptNumber: number;
+  status: SubmissionStatus;
+  programmingLanguage?: ProgrammingLanguage | null;
+  grade?: number | null;
+  submittedAt?: string | null;
+}
+
+export interface AdminOverview {
+  totalUsers: number;
+  activeUsers: number;
+  lockedUsers: number;
+  totalCourses: number;
+  totalAssignments: number;
+  totalSubmissions: number;
+  queuedSubmissions: number;
+  runningSubmissions: number;
+  systemErrorSubmissions: number;
+  databaseUp: boolean;
+  rabbitMqUp: boolean;
+  activeQueue: AdminSubmissionItem[];
+  recentSubmissions: AdminSubmissionItem[];
+}
+
+export interface AdminCourseSummary {
+  id: number;
+  code: string;
+  courseName: string;
+  description?: string | null;
+  lecturers: string[];
+  assignmentCount: number;
+  memberCount: number;
+  studentCount: number;
 }
 
 /** `GET /api/courses/{courseId}/members` — MemberResponseDto */
