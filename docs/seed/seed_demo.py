@@ -133,6 +133,38 @@ HW1_TESTS = [
      "timeLimitMs": 2000, "memoryLimitKib": 262144},
 ]
 
+# --- HW2: CS101 Quadratic Equation ---
+HW2_TESTS = [
+    {"name": "Sample: Two Roots", "input": "1 -3 2\n", "expectedOutput": "TWO ROOTS: 1.00 2.00", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Sample: Double Root", "input": "1 2 1\n", "expectedOutput": "ONE ROOT: -1.00", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Sample: No Solution", "input": "1 0 1\n", "expectedOutput": "NO SOLUTION", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Linear Equation", "input": "0 2 -6\n", "expectedOutput": "ONE ROOT: 3.00", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Infinite Solutions", "input": "0 0 0\n", "expectedOutput": "INFINITE", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Degenerate No Root", "input": "0 0 5\n", "expectedOutput": "NO SOLUTION", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Negative Leading Coeff", "input": "-1 1 6\n", "expectedOutput": "TWO ROOTS: -2.00 3.00", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+]
+
+# --- LAB4: CS201 Two Sum ---
+LAB4_TESTS = [
+    {"name": "Sample: Basic", "input": "4 9\n2 7 11 15\n", "expectedOutput": "0 1", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Sample: Middle Pair", "input": "3 6\n3 2 4\n", "expectedOutput": "1 2", "isPublic": True,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Not Found", "input": "3 10\n1 2 3\n", "expectedOutput": "-1", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Duplicate Values", "input": "4 6\n3 3 1 5\n", "expectedOutput": "0 1", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+    {"name": "Hidden: Negative & Zero", "input": "5 0\n-3 4 3 90 1\n", "expectedOutput": "0 2", "isPublic": False,
+     "timeLimitMs": 2000, "memoryLimitKib": 262144},
+]
+
 
 def call(method, path, body=None, token=None):
     data = None if body is None else json.dumps(body).encode()
@@ -326,13 +358,44 @@ def main():
         limit=5, days_open=1, days_close=14, langs=["JAVA", "PYTHON"], token=lecturer_token,
     )
 
-    # CS101 Assignment
+    lab4_id = ensure_assignment(
+        cs201_id, lecturer_id, "LAB4", "Two Sum (Target Pair)", "PUBLISHED",
+        (
+            "Given an array of N integers a[0..N-1] and a target integer K, find two indices i < j "
+            "such that a[i] + a[j] == K. If multiple pairs exist, choose the pair with the smallest j.\n\n"
+            "Input:\n"
+            "- Line 1: N and K (2 <= N <= 10^5)\n"
+            "- Line 2: N integers a[0..N-1]\n\n"
+            "Output:\n"
+            "- Print `i j` separated by a space, or `-1` if no pair exists."
+        ),
+        limit=10, days_open=-1, days_close=14, langs=["JAVA", "PYTHON"], token=lecturer_token,
+    )
+    ensure_tests(lab4_id, LAB4_TESTS, lecturer_token)
+
+    # CS101 Assignments
     hw1_id = ensure_assignment(
         cs101_id, lecturer_id, "HW1", "Greeting Program", "PUBLISHED",
         "Read a single name from standard input and print `Hello, <name>!`.",
         limit=10, days_open=-1, days_close=10, langs=["JAVA", "PYTHON"], token=lecturer_token,
     )
     ensure_tests(hw1_id, HW1_TESTS, lecturer_token)
+
+    hw2_id = ensure_assignment(
+        cs101_id, lecturer_id, "HW2", "Quadratic Equation", "PUBLISHED",
+        (
+            "Solve ax^2 + bx + c = 0 for real coefficients a, b, c.\n\n"
+            "Input:\n"
+            "- One line containing three real numbers a, b, c separated by spaces.\n\n"
+            "Output (round roots to 2 decimal places, avoid -0.00):\n"
+            "- `INFINITE` if there are infinitely many solutions\n"
+            "- `NO SOLUTION` if there is no real solution\n"
+            "- `ONE ROOT: x` if there is a single (or double) root\n"
+            "- `TWO ROOTS: x1 x2` with x1 < x2 if there are two distinct roots"
+        ),
+        limit=10, days_open=-1, days_close=14, langs=["JAVA", "PYTHON"], token=lecturer_token,
+    )
+    ensure_tests(hw2_id, HW2_TESTS, lecturer_token)
 
     # Seed starter submissions on LAB1 (ordered sequentially to show earliest-achievement tie-breaker)
     student_tokens = {u: login(u) for u in CS201_STUDENTS}
@@ -359,8 +422,8 @@ def main():
     print(f"  Lecturer  : {LECTURER} / {PASSWORD}")
     print(f"  Students  : {', '.join(CS201_STUDENTS)} / {PASSWORD}")
     print(f"  Unenrolled: {', '.join(UNENROLLED_STUDENTS)} / {PASSWORD}")
-    print(f"  CS201 id={cs201_id} (LAB1 id={lab1_id} CLOSED, LAB2 id={lab2_id} PUBLISHED)")
-    print(f"  CS101 id={cs101_id} (HW1 id={hw1_id} PUBLISHED)")
+    print(f"  CS201 id={cs201_id} (LAB1 id={lab1_id} CLOSED, LAB2 id={lab2_id} PUBLISHED, LAB4 id={lab4_id} PUBLISHED)")
+    print(f"  CS101 id={cs101_id} (HW1 id={hw1_id} PUBLISHED, HW2 id={hw2_id} PUBLISHED)")
 
 
 if __name__ == "__main__":

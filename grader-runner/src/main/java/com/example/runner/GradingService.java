@@ -213,7 +213,6 @@ private final ExecutorService executor = Executors.newCachedThreadPool();
                         Files.deleteIfExists(memoryFile);
                         continue;
                     }
-
                     Long peakMemoryKiB = null;
                     try {
                         peakMemoryKiB = Long.parseLong(Files.readString(memoryFile).trim());
@@ -325,7 +324,6 @@ private final ExecutorService executor = Executors.newCachedThreadPool();
             submissionResponse = updateSubmission(submissionResponse, submissionStatus, gradingRunGrade);
             gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt, finishedAt);
             return new GradingResultResponse(submissionResponse, gradingRunResponse, submissionTestResponses);
-            
         } finally {
             try (var paths = Files.walk(tempDir)) {
                 paths.sorted((first, second) -> second.compareTo(first))

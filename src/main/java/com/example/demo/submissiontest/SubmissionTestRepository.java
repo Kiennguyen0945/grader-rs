@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+
 public interface SubmissionTestRepository
         extends JpaRepository<SubmissionTest, Long> {
 
@@ -17,6 +18,7 @@ public interface SubmissionTestRepository
         WHERE gr.submission.id = :submissionId
         """)
     Long findMaxGradingRunIdBySubmissionId(@Param("submissionId") Long submissionId);
+ 
 
     boolean existsByGradingRun_Submission_IdAndTest_Id(
             Long submissionId,

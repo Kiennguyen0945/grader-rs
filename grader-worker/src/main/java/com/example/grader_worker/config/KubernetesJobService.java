@@ -139,6 +139,7 @@ public class KubernetesJobService {
                             .addNewVolume()
                                 .withName("tmp-dir")
                                 .withNewEmptyDir()
+                                    .withMedium("Memory")
                                     .withSizeLimit(new Quantity("50Mi"))
                                 .endEmptyDir()
                             .endVolume()

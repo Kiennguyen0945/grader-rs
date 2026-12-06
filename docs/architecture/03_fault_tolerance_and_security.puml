@@ -18,7 +18,7 @@ skinparam rectangleFontSize 16
 skinparam componentFontSize 16
 skinparam queueFontSize 16
 skinparam arrowFontSize 15
-skinparam arrowThickness 2
+skinparam arrowThickness 4
 skinparam arrowColor #334155
 
 title Fault Tolerance (Pod-Kill Recovery) & Runner Sandbox Security

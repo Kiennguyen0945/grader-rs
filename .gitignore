@@ -48,3 +48,13 @@ kubectl*
 
 ### Tài liệu cá nhân (CV, ghi chú phỏng vấn) ###
 docs/cv/
+
+report/
+
+__pycache__/
+.agents/
+report/
+
+.agents/
+docs/specs/report/
+__pycache__/

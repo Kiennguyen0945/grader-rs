@@ -107,3 +107,25 @@ Bonus points section:
 - An admin dashboard with system health 
 - Admin can add more runner
 - Admin can see pods and jobs in an eye-catching, visualize screens instead of terminal
+
+
+
+Tại sao lại chọn K8S?
+
+K8S có nhiệm vụ quan trọng trong việc giới hạn tài nguyên. Tạo thêm một tầng giới hạn nữa ở cấp độ hệ thống (infra)
+Nhưng mà việc giới hạn tài nguyên chỉ là một phần
+
+Điểm quan trọng nhất là k8s giúp thực thi untrused code một cách tương đối an toàn, thông qua việc cách ly untrusted code thực thi trong các môi trường độc lập
+chặn truy cập internet
+
+
+Không có k8s thì hệ thống sẽ bị ảnh hưởng thế nào?
+
+đối với grader-worker thì 
+
+
+Tại sao lại chọn RabbitMQ?
+
+RabbitMQ là một hệ thống quản lý hàng đợi, k8s chỉ có nhiệm vụ là quản lý và cấp phát tài nguyên cho các grader runner.
+Nó bị hạn chế trong việc là chạy bao nhiêu, xử lý request thế nào, xử lý lỗi như thế nào
+

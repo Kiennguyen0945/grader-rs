@@ -16,7 +16,7 @@ class User {
 + status : String
 }
 '' role: STUDENT, LECTURER, ADMIN 
-'' status: ACTIVE, LOCKED
+'' status: ACTIVE, INACTIVE, LOCKED
 
 class Course {
 + id : Long
@@ -33,6 +33,8 @@ class CourseUser {
 
 class Submission {
 + id : Long
++ assignment_id : Long
++ user_id : Long
 + source_code : String
 + status : String
 + grade : Decimal
@@ -50,6 +52,8 @@ RUNNING
   ├── TIME_LIMIT_EXCEEDED
   ├── MEMORY_LIMIT_EXCEEDED
   ├── RUNTIME_ERROR
+  ├── OUTPUT_LIMIT_EXCEEDED
+  ├── NOT_RUN
   └── SYSTEM_ERROR
 '/
 
@@ -93,7 +97,6 @@ class SubmissionTest {
 + actual_output : Text
 + memory_used_kb : Long
 + execution_time_ms : Long
-+ grading_run_id : Long
 }
 
 
@@ -133,7 +136,7 @@ Assignment "1" -- "0..*" Test
 User "1" -- "0..*" Assignment : creates (role=LECTURER)
 User "1" -- "0..*" Submission : creates (role=STUDENT)
 User "1" -- "0..*" GradingRun : creates (role=LECTURER)
-Submission "1" -- "0..*" SubmissionTest
+GradingRun "1" -- "0..*" SubmissionTest
 Submission "1" -- "0..*" GradingRun
 Test "1" -- "0..*" SubmissionTest
 Course "1" -- "0..*" CourseUser
