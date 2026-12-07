@@ -55,6 +55,4 @@ __pycache__/
 .agents/
 report/
 
-.agents/
-docs/specs/report/
-__pycache__/
+
