@@ -70,6 +70,9 @@ public class SubmissionTest {
     @Column(name = "execution_time_ms")
     private Long executionTimeMs;
 
+    @Column(columnDefinition = "TEXT")
+    private String stderr;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "grading_run_id", nullable = false, foreignKey =  @ForeignKey(name = "fk_submission_tests_gradingrun"))
     private GradingRun gradingRun;
@@ -135,6 +138,14 @@ public class SubmissionTest {
 
     public void setExecutionTimeMs(Long executionTimeMs) {
         this.executionTimeMs = executionTimeMs;
+    }
+
+    public String getStderr() {
+        return stderr;
+    }
+
+    public void setStderr(String stderr) {
+        this.stderr = stderr;
     }
 
     public GradingRun getGradingRun() {

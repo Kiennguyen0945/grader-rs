@@ -67,7 +67,7 @@ public class GradingService {
         }
         Assignment assignment = findAssignment(submission);
         validateAssignment(assignment, submission);
-        setSubmission(submission, Submission.Status.RUNNING, null);
+        setSubmission(submission, Submission.Status.RUNNING, null, null);
         setGradingRun(gradingRun, GradingRun.Status.RUNNING, null,  LocalDateTime.now(), null, null);
 
         submissionStatusProducer.send(
@@ -89,7 +89,7 @@ public class GradingService {
 
         GradingResultResponse response = kubernetesJobService.createJob(submission.getId(), gradingRun.getId(), json);
 
-        setSubmission(submission, toSubmissionStatus(response.submission().status()), response.submission().submissionGrade());
+        setSubmission(submission, toSubmissionStatus(response.submission().status()), response.submission().submissionGrade(), response.submission().errorString());
         setGradingRun(gradingRun, toGradingRunStatus(response.gradingRun().status()), response.gradingRun().gradingRunGrade(), null, response.gradingRun().startedAt(), response.gradingRun().finishedAt());
         List<SubmissionTestResponse> submissionTestResponses = response.submissionTestResponses();
         for(int i = 0; i < submissionTestResponses.size(); i++) {
@@ -98,6 +98,7 @@ public class GradingService {
             Test test = testRepository.findById(testId)
             .orElseThrow(() -> new IllegalStateException("Test not found with id: " + testId));
             SubmissionTest submissionTest = new SubmissionTest(test, gradingRun, toSubmissionTestStatus(current.status()), current.actualOutput(), current.memoryUsedKib(), current.executionTimeMs());
+            submissionTest.setStderr(current.stderr());
             submissionTestRepository.save(submissionTest);
         }
 
@@ -111,7 +112,7 @@ public class GradingService {
 
    }
 
-    private void setSubmission(Submission submission, Submission.Status status, Double submissionGrade) {
+    private void setSubmission(Submission submission, Submission.Status status, Double submissionGrade, String errorString) {
         if (submission == null) {
             return;
         }
@@ -121,6 +122,7 @@ public class GradingService {
         if (submissionGrade != null) {
             submission.setGrade(submissionGrade);
         }
+        submission.setErrorString(errorString);
         submissionRepository.save(submission);
     }
 

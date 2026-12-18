@@ -7,5 +7,6 @@ public record GradingRunResponse(
     String status,
     Double gradingRunGrade,
     LocalDateTime startedAt,
-    LocalDateTime finishedAt
+    LocalDateTime finishedAt,
+    String errorString
 ) {}

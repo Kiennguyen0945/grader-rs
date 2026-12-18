@@ -467,7 +467,7 @@ public class GradingService {
         actualOutput != null ? actualOutput : existing.actualOutput(),
         memoryUsedKib != null ? memoryUsedKib : existing.memoryUsedKib(),
         executionTimeMs != null ? executionTimeMs : existing.executionTimeMs(),
-        stderr != null ? stderr : existing.errorString());
+        stderr != null ? stderr : existing.stderr());
   }
 
   private SubmissionResponse updateSubmission(

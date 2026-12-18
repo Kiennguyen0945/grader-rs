@@ -5,5 +5,6 @@ public record SubmissionTestResponse(
     String status,
     String actualOutput,
     Long memoryUsedKib,
-    Long executionTimeMs
+    Long executionTimeMs,
+    String stderr
 ) {}
