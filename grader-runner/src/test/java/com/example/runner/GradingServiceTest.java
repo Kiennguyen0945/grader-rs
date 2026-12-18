@@ -50,7 +50,7 @@ class GradingServiceTest {
 
     assertEquals("ACCEPTED", result.submission().status());
     assertEquals(10.0, result.submission().submissionGrade());
-    assertNull(result.submission().errorString());
+    assertNull(result.gradingRun().errorString());
     assertEquals("PASSED", result.submissionTestResponses().get(0).status());
     assertEquals("5\n", result.submissionTestResponses().get(0).actualOutput());
     assertNull(result.submissionTestResponses().get(0).stderr());

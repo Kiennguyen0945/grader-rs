@@ -67,8 +67,8 @@ public class GradingService {
         }
         Assignment assignment = findAssignment(submission);
         validateAssignment(assignment, submission);
-        setSubmission(submission, Submission.Status.RUNNING, null, null);
-        setGradingRun(gradingRun, GradingRun.Status.RUNNING, null,  LocalDateTime.now(), null, null);
+        setSubmission(submission, Submission.Status.RUNNING, null);
+        setGradingRun(gradingRun, GradingRun.Status.RUNNING, null, LocalDateTime.now(), null, null, null);
 
         submissionStatusProducer.send(
             submission.getId(),
@@ -89,8 +89,8 @@ public class GradingService {
 
         GradingResultResponse response = kubernetesJobService.createJob(submission.getId(), gradingRun.getId(), json);
 
-        setSubmission(submission, toSubmissionStatus(response.submission().status()), response.submission().submissionGrade(), response.submission().errorString());
-        setGradingRun(gradingRun, toGradingRunStatus(response.gradingRun().status()), response.gradingRun().gradingRunGrade(), null, response.gradingRun().startedAt(), response.gradingRun().finishedAt());
+        setSubmission(submission, toSubmissionStatus(response.submission().status()), response.submission().submissionGrade());
+        setGradingRun(gradingRun, toGradingRunStatus(response.gradingRun().status()), response.gradingRun().gradingRunGrade(), null, response.gradingRun().startedAt(), response.gradingRun().finishedAt(), response.gradingRun().errorString());
         List<SubmissionTestResponse> submissionTestResponses = response.submissionTestResponses();
         for(int i = 0; i < submissionTestResponses.size(); i++) {
             SubmissionTestResponse current = submissionTestResponses.get(i);
@@ -112,7 +112,7 @@ public class GradingService {
 
    }
 
-    private void setSubmission(Submission submission, Submission.Status status, Double submissionGrade, String errorString) {
+    private void setSubmission(Submission submission, Submission.Status status, Double submissionGrade) {
         if (submission == null) {
             return;
         }
@@ -122,11 +122,10 @@ public class GradingService {
         if (submissionGrade != null) {
             submission.setGrade(submissionGrade);
         }
-        submission.setErrorString(errorString);
         submissionRepository.save(submission);
     }
 
-    private void setGradingRun(GradingRun gradingRun, GradingRun.Status status, Double gradingRunGrade, LocalDateTime createdAt, LocalDateTime startedAt, LocalDateTime finishedAt) {
+    private void setGradingRun(GradingRun gradingRun, GradingRun.Status status, Double gradingRunGrade, LocalDateTime createdAt, LocalDateTime startedAt, LocalDateTime finishedAt, String errorString) {
         if (gradingRun == null) {
             return;
         }
@@ -145,6 +144,7 @@ public class GradingService {
         if (finishedAt != null) {
             gradingRun.setFinishedAt(finishedAt);
         }
+        gradingRun.setErrorString(errorString);
         gradingRunRepository.save(gradingRun);
     }
 

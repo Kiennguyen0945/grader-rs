@@ -54,7 +54,7 @@ public class GradingService {
     int totalTestCases = tests.size();
 
     SubmissionResponse submissionResponse = new SubmissionResponse(submissionId,
-        request.submission().programmingLanguage(), submissionStatus, submissionGrade, null);
+        request.submission().programmingLanguage(), submissionStatus, submissionGrade);
     GradingRunResponse gradingRunResponse = new GradingRunResponse(gradingRunId, gradingRunStatus, gradingRunGrade,
         startedAt, null, null);
 
@@ -82,7 +82,7 @@ public class GradingService {
             gradingRunStatus = "COMPLETED";
             gradingRunGrade = 0.0D;
             finishedAt = LocalDateTime.now();
-            submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade, null);
+            submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
             gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt,
                 finishedAt, null);
             markSubmissionTestsAsFailed(submissionTestResponses);
@@ -98,8 +98,7 @@ public class GradingService {
             gradingRunGrade = 0.0D;
             finishedAt = LocalDateTime.now();
 
-            submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade,
-                compileErrorString);
+            submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
             gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt,
                 finishedAt, compileErrorString);
             markSubmissionTestsAsFailed(submissionTestResponses);
@@ -113,7 +112,7 @@ public class GradingService {
           finishedAt = LocalDateTime.now();
 
           Thread.currentThread().interrupt();
-          submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade, null);
+          submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
           gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt,
               finishedAt, null);
           markSubmissionTestsAsFailed(submissionTestResponses);
@@ -146,7 +145,7 @@ public class GradingService {
 
         gradingRunStatus = "FAILED";
         finishedAt = LocalDateTime.now();
-        submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade, null);
+        submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
         gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt,
             finishedAt, null);
         markSubmissionTestsAsFailed(submissionTestResponses);
@@ -297,7 +296,7 @@ public class GradingService {
                   null,
                   null));
           Thread.currentThread().interrupt();
-          submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade, null);
+          submissionResponse = updateSubmission(submissionResponse, submissionStatus, submissionGrade);
           gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt,
               finishedAt, null);
           markSubmissionTestsAsFailed(submissionTestResponses);
@@ -322,7 +321,7 @@ public class GradingService {
       gradingRunStatus = "COMPLETED";
       finishedAt = LocalDateTime.now();
 
-      submissionResponse = updateSubmission(submissionResponse, submissionStatus, gradingRunGrade, null);
+      submissionResponse = updateSubmission(submissionResponse, submissionStatus, gradingRunGrade);
       gradingRunResponse = updateGradingRun(gradingRunResponse, gradingRunStatus, gradingRunGrade, startedAt,
           finishedAt, null);
       return new GradingResultResponse(submissionResponse, gradingRunResponse, submissionTestResponses);
@@ -473,14 +472,12 @@ public class GradingService {
   private SubmissionResponse updateSubmission(
       SubmissionResponse existing,
       String status,
-      Double grade,
-      String errorString) {
+      Double grade) {
     return new SubmissionResponse(
         existing.submissionId(),
         existing.programmingLanguage(),
         status != null ? status : existing.status(),
-        grade != null ? grade : existing.submissionGrade(),
-        errorString != null ? errorString : existing.errorString());
+        grade != null ? grade : existing.submissionGrade());
   }
 
   private GradingRunResponse updateGradingRun(

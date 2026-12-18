@@ -64,6 +64,9 @@ public class GradingRun {
     @Column(name = "finished_at")
     private LocalDateTime finishedAt;
 
+    @Column(columnDefinition = "TEXT")
+    private String errorString;
+
 
     protected GradingRun() {
     }
@@ -133,6 +136,14 @@ public class GradingRun {
 
     public void setFinishedAt(LocalDateTime finishedAt) {
         this.finishedAt = finishedAt;
+    }
+
+    public String getErrorString() {
+        return errorString;
+    }
+
+    public void setErrorString(String errorString) {
+        this.errorString = errorString;
     }
 
     public Submission getSubmission() {

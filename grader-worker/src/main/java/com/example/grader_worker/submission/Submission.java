@@ -61,9 +61,6 @@ public class Submission {
     @Column(nullable = false)
     private Integer attemptNumber = 1;
 
-    @Column(columnDefinition = "TEXT")
-    private String errorString;
-
     // Default constructor (required by JPA)
     protected Submission() {
     }
@@ -130,13 +127,5 @@ public class Submission {
 
     public void setAttemptNumber(Integer attemptNumber) {
         this.attemptNumber = attemptNumber;
-    }
-
-    public String getErrorString() {
-        return errorString;
-    }
-
-    public void setErrorString(String errorString) {
-        this.errorString = errorString;
     }
 }
