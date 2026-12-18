@@ -1,0 +1,58 @@
+package com.example.runner;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.example.runner.model.GradingJobRequest;
+import com.example.runner.model.GradingResultResponse;
+import com.example.runner.model.GradingRunRequest;
+import com.example.runner.model.SubmissionRequest;
+import com.example.runner.model.TestRequest;
+
+class GradingServiceTest {
+
+  private GradingService gradingService;
+
+  @BeforeEach
+  void setUp() {
+    gradingService = new GradingService();
+  }
+
+  @AfterEach
+  void tearDown() {
+    gradingService.shutdownExecutor();
+  }
+
+  private GradingJobRequest createJob(String language, String sourceCode, List<TestRequest> tests) {
+    SubmissionRequest submission = new SubmissionRequest(1L, sourceCode, language, "RUNNING", null);
+    GradingRunRequest gradingRun = new GradingRunRequest(1L, "RUNNING", null, LocalDateTime.now(), null, null);
+    return new GradingJobRequest(submission, gradingRun, tests);
+  }
+
+  @Test
+  void grade_pythonAccepted_returnsPassedAndNullError() throws Exception {
+    String sourceCode = """
+        a, b = map(int, input().split())
+        print(a + b)
+        """;
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "2 3\n", "5", 2000L, 65536L)
+    );
+
+    GradingResultResponse result = gradingService.grade(createJob("PYTHON", sourceCode, tests));
+
+    assertEquals("ACCEPTED", result.submission().status());
+    assertEquals(10.0, result.submission().submissionGrade());
+    assertNull(result.submission().errorString());
+    assertEquals("PASSED", result.submissionTestResponses().get(0).status());
+    assertEquals("5\n", result.submissionTestResponses().get(0).actualOutput());
+    assertNull(result.submissionTestResponses().get(0).stderr());
+  }
+}

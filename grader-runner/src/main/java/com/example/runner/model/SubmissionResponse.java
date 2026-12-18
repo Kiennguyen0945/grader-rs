@@ -5,5 +5,5 @@ public record SubmissionResponse(
     String programmingLanguage,
     String status,
     Double submissionGrade,
-    String errorString
-) {}
+    String errorString) {
+}
