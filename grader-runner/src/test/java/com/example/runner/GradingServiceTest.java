@@ -2,6 +2,7 @@ package com.example.runner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,8 +44,7 @@ class GradingServiceTest {
         print(a + b)
         """;
     List<TestRequest> tests = List.of(
-        new TestRequest(1L, "2 3\n", "5", 2000L, 65536L)
-    );
+        new TestRequest(1L, "2 3\n", "5", 2000L, 65536L));
 
     GradingResultResponse result = gradingService.grade(createJob("PYTHON", sourceCode, tests));
 
@@ -54,5 +54,43 @@ class GradingServiceTest {
     assertEquals("PASSED", result.submissionTestResponses().get(0).status());
     assertEquals("5\n", result.submissionTestResponses().get(0).actualOutput());
     assertNull(result.submissionTestResponses().get(0).stderr());
+  }
+
+  @Test
+  void grade_pythonWrongAnswer_returnsWrongAnswerAndNullError() throws Exception {
+    String sourceCode = """
+        a, b = map(int, input().split())
+        print(a + b)
+        """;
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "2 3\n", "6", 2000L, 65536L));
+
+    GradingResultResponse result = gradingService.grade(createJob("PYTHON", sourceCode, tests));
+
+    assertEquals("WRONG_ANSWER", result.submission().status());
+    assertEquals(0.0, result.submission().submissionGrade());
+    assertNull(result.gradingRun().errorString());
+    assertEquals("WRONG_ANSWER", result.submissionTestResponses().get(0).status());
+    assertEquals("5\n", result.submissionTestResponses().get(0).actualOutput());
+    assertNull(result.submissionTestResponses().get(0).stderr());
+  }
+
+  @Test
+  void grade_pythonCompileError_returnsCompileErrorAndNotNullError() throws Exception {
+    String sourceCode = """
+        a, b  map(int, input().split())
+        print(a + b)
+        """;
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "2 3\n", "5", 2000L, 65536L));
+
+    GradingResultResponse result = gradingService.grade(createJob("PYTHON", sourceCode, tests));
+
+    assertEquals("RUNTIME_ERROR", result.submission().status());
+    assertEquals(0.0, result.submission().submissionGrade());
+    assertNull(result.gradingRun().errorString());
+    assertEquals("RUNTIME_ERROR", result.submissionTestResponses().get(0).status());
+    assertEquals(null, result.submissionTestResponses().get(0).actualOutput());
+    assertNotNull(result.submissionTestResponses().get(0).stderr());
   }
 }

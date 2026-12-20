@@ -452,6 +452,28 @@ public class GradingService {
     };
   }
 
+  // package-private (not private) so unit tests in this package can call it
+  String normalizeLines(String s) {
+    if (s == null)
+      return "";
+
+    List<String> normalized = s.replace("\r\n", "\n").replace("\r", "\n").lines().map(String::stripTrailing)
+        .toList();
+
+    int start = 0;
+    int end = normalized.size();
+
+    while (start < end && normalized.get(start).isEmpty()) {
+      start++;
+    }
+    while (end > start && normalized.get(end - 1).isEmpty()) {
+      end--;
+    }
+
+    return String.join("\n", normalized.subList(start, end));
+
+  }
+
   private SubmissionTestResponse updateSubmissionTest(
       SubmissionTestResponse existing,
       String status,
