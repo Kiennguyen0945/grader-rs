@@ -38,3 +38,20 @@ Loop 2 — retreat end past trailing empties:
 get(6) = ""  → empty → end = 5
 get(5) = ""  → empty → end = 4
 get(4) = "3" → not empty → stop
+
+
+Token Float
+
+Is "4.9999" equal to "5.0"? 
+
+This function coverts a string into tokens to be proceeded correctly
+
+
+- \s = any whitespace character: [ \t\n\x0B\f\r]
+- + = one or more of the preceding
+
+So "\\s+" means "one or more whitespace characters".
+
+"1.0  2.0\t3.0\n4.0".split("\\s+")
+// => ["1.0", "2.0", "3.0", "4.0"]
+

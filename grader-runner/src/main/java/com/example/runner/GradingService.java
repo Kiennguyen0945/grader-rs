@@ -30,6 +30,9 @@ import com.example.runner.model.SubmissionResponse;
 import com.example.runner.model.SubmissionTestResponse;
 import com.example.runner.model.TestRequest;
 
+import ch.qos.logback.classic.pattern.EpochConverter;
+import ch.qos.logback.classic.spi.TurboFilterList;
+
 public class GradingService {
   private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -472,6 +475,50 @@ public class GradingService {
 
     return String.join("\n", normalized.subList(start, end));
 
+  }
+  // absEps = absolute tolerance -> Pass if the numbers are close in raw distance:
+  // |actual - expected| ≤ absEps
+  // relEps = relative tolerance -> Pass if the numbers are close relative to the
+  // size of the expected value: |actual - expected| ≤ relEps × |expected|
+
+  boolean compareTokensFloat(String a, String e, double absEps, double relEps) {
+    if (a == null || e == null) {
+      return false;
+    }
+    // trim() removes trailing spaces -> " 2 4 " -> "2 4"
+    String trimA = a.trim();
+    String trimE = e.trim();
+    // creates new tokens for actual and expected output
+    // If a or e isEmpty then creates a new String[0], if not then splits by `\\s+`
+    // (whitespace + more)
+    String[] tokensA = trimA.isEmpty() ? new String[0] : trimA.split("\\s+");
+    String[] tokensE = trimE.isEmpty() ? new String[0] : trimE.split("\\s+");
+
+    if (tokensA.length != tokensE.length) {
+      return false;
+    }
+
+    int i = 0;
+    while (i < tokensA.length) {
+      double actual;
+      double expected;
+      try {
+        actual = Double.parseDouble(tokensA[i]);
+        expected = Double.parseDouble(tokensE[i]);
+      } catch (NumberFormatException err) {
+        return false;
+      }
+
+      double diff = Math.abs(actual - expected);
+      boolean okAbs = diff <= absEps;
+      boolean okRel = diff <= relEps * Math.abs(expected);
+      if (!okAbs && !okRel) {
+        return false; // fail immediately if this token doesn't match
+      }
+      i++;
+    }
+
+    return true; // all tokens matched
   }
 
   private SubmissionTestResponse updateSubmissionTest(
