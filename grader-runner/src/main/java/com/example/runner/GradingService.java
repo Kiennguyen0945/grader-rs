@@ -499,17 +499,16 @@ public class GradingService {
 
     int i = 0;
     while (i < tokensA.length) {
-      if (tokensA[i].equals(tokensE[i])) {
-        i++;
-        continue;
-      }
-
       double actual;
       double expected;
       try {
         actual = Double.parseDouble(tokensA[i]);
         expected = Double.parseDouble(tokensE[i]);
       } catch (NumberFormatException err) {
+        if (tokensA[i].equals(tokensE[i])) {
+          i++;
+          continue;
+        }
         return false;
       }
 
