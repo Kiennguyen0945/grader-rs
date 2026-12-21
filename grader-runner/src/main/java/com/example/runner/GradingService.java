@@ -543,6 +543,10 @@ public class GradingService {
     return linesA.equals(linesE);
   }
 
+  boolean exact(String a, String e) {
+    return a.equals(e);
+  }
+
   private SubmissionTestResponse updateSubmissionTest(
       SubmissionTestResponse existing,
       String status,

@@ -52,13 +52,16 @@ public class TestService {
             Long timeLimitMs,
             Long memoryLimitKib) {
         Assignment assignment = ensureAssignmentExists(assignmentId);
-        if (expectedOutput == null || expectedOutput.isBlank()) {
+        String normalizedName = normalizeName(name);
+        String normalizedInput = normalizeLineEndings(input);
+        String normalizedExpectedOutput = normalizeLineEndings(expectedOutput);
+        if (normalizedExpectedOutput == null || normalizedExpectedOutput.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected output is required.");
         }
-        validateName(assignmentId, name, null);
+        validateName(assignmentId, normalizedName, null);
 
         int displayOrder = testRepository.findMaxDisplayOrder(assignmentId) + 1;
-        Test test = new Test(assignment, name, input, expectedOutput, isPublic, displayOrder, timeLimitMs, memoryLimitKib);
+        Test test = new Test(assignment, normalizedName, normalizedInput, normalizedExpectedOutput, isPublic, displayOrder, timeLimitMs, memoryLimitKib);
         return TestResponseDto.fromEntity(testRepository.save(test));
     }
 
@@ -76,17 +79,19 @@ public class TestService {
         lockIfHasSubmissions(assignmentId, "Test cases cannot be changed after the assignment has received submissions.");
 
         if (name != null) {
-            validateName(assignmentId, name, testId);
-            test.setName(name);
+            String normalizedName = normalizeName(name);
+            validateName(assignmentId, normalizedName, testId);
+            test.setName(normalizedName);
         }
         if (input != null) {
-            test.setInput(input);
+            test.setInput(normalizeLineEndings(input));
         }
         if (expectedOutput != null) {
-            if (expectedOutput.isBlank()) {
+            String normalizedExpectedOutput = normalizeLineEndings(expectedOutput);
+            if (normalizedExpectedOutput.isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected output cannot be empty.");
             }
-            test.setExpectedOutput(expectedOutput);
+            test.setExpectedOutput(normalizedExpectedOutput);
         }
         if (isPublic != null) {
             test.setPublic(isPublic);
@@ -136,6 +141,21 @@ public class TestService {
                     HttpStatus.CONFLICT,
                     "A test case named " + name + " already exists in this assignment.");
         }
+    }
+
+    private static String normalizeName(String name) {
+        if (name == null) {
+            return null;
+        }
+        String trimmed = name.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static String normalizeLineEndings(String s) {
+        if (s == null) {
+            return null;
+        }
+        return s.replace("\r\n", "\n").replace("\r", "\n");
     }
 
     public record TestStatsDto(long total, long publicCount, long privateCount) {

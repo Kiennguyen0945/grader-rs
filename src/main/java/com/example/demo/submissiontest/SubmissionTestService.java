@@ -50,10 +50,17 @@ public class SubmissionTestService {
                 submissionTest.getGradingRun().getId(),
                 submissionTest.getTest().getId(), 
                 submissionTest.getStatus(), 
-                submissionTest.getActualOutput(), 
+                normalizeLineEndings(submissionTest.getActualOutput()), 
                 submissionTest.getMemoryUsedKib(), 
                 submissionTest.getExecutionTimeMs()
             );
         }
+    }
+
+    private static String normalizeLineEndings(String s) {
+        if (s == null) {
+            return null;
+        }
+        return s.replace("\r\n", "\n").replace("\r", "\n");
     }
 }
