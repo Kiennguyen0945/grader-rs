@@ -1,5 +1,6 @@
 package com.example.runner;
 
+import java.util.Arrays;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -7,6 +8,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Reader;
+import java.lang.reflect.Array;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,9 +31,6 @@ import com.example.runner.model.SubmissionRequest;
 import com.example.runner.model.SubmissionResponse;
 import com.example.runner.model.SubmissionTestResponse;
 import com.example.runner.model.TestRequest;
-
-import ch.qos.logback.classic.pattern.EpochConverter;
-import ch.qos.logback.classic.spi.TurboFilterList;
 
 public class GradingService {
   private final ExecutorService executor = Executors.newCachedThreadPool();
@@ -500,12 +499,21 @@ public class GradingService {
 
     int i = 0;
     while (i < tokensA.length) {
+      if (tokensA[i].equals(tokensE[i])) {
+        i++;
+        continue;
+      }
+
       double actual;
       double expected;
       try {
         actual = Double.parseDouble(tokensA[i]);
         expected = Double.parseDouble(tokensE[i]);
       } catch (NumberFormatException err) {
+        return false;
+      }
+
+      if (!Double.isFinite(actual) || !Double.isFinite(expected)) {
         return false;
       }
 
@@ -519,6 +527,20 @@ public class GradingService {
     }
 
     return true; // all tokens matched
+  }
+
+  // This function solves the problem that returns a collection of result where
+  // which order the rows is printed doesn't matter
+
+  boolean unorderedLines(String a, String e) {
+    if (a == null || e == null) {
+      return false;
+    }
+
+    List<String> linesA = a.lines().map(String::stripTrailing).filter(l -> !l.isEmpty()).sorted().toList();
+    List<String> linesE = e.lines().map(String::stripTrailing).filter(l -> !l.isEmpty()).sorted().toList();
+
+    return linesA.equals(linesE);
   }
 
   private SubmissionTestResponse updateSubmissionTest(
