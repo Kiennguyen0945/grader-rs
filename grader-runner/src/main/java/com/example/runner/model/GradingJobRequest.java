@@ -6,5 +6,6 @@ public record GradingJobRequest(
     SubmissionRequest submission,
     GradingRunRequest gradingRun,
     List<TestRequest> tests,
-    String comparisonMode
+    String comparisonMode,
+    String driverCode
 ) {}

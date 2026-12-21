@@ -65,12 +65,26 @@ public class GradingService {
       List<SubmissionTestResponse> submissionTestResponses = addSubmissionTests(request.gradingRun(), tests);
       Path memoryFile = tempDir.resolve("memory-file");
       String programmingLanguage = request.submission().programmingLanguage();
+      boolean hasDriver = request.driverCode() != null && !request.driverCode().isBlank();
       ProcessBuilder runBuilder;
 
       if ("JAVA".equalsIgnoreCase(programmingLanguage)) {
+        // Combines tempDir with relative file name "Main.java", it doesn't create a new file -> if tempDir is /tmp/run-123, mainJava becomes /tmp/run-123/Main.java
         Path mainJava = tempDir.resolve("Main.java");
-        Files.writeString(mainJava, request.submission().sourceCode());
-        ProcessBuilder compileBuilder = new ProcessBuilder("javac", mainJava.toAbsolutePath().toString());
+        ProcessBuilder compileBuilder;
+        if (hasDriver) {
+          Path solutionJava = tempDir.resolve("Solution.java");
+          Files.writeString(solutionJava, request.submission().sourceCode());
+          Files.writeString(mainJava, request.driverCode());
+          compileBuilder = new ProcessBuilder(
+              "javac",
+              mainJava.toAbsolutePath().toString(),
+              solutionJava.toAbsolutePath().toString());
+        } else {
+          // Creates the new file in the temporary Path -> writes sourceCode into it
+          Files.writeString(mainJava, request.submission().sourceCode());
+          compileBuilder = new ProcessBuilder("javac", mainJava.toAbsolutePath().toString());
+        }
         Process compileProcess = compileBuilder.start();
         try {
           Future<String> compileErrorFuture = startStreamReader(compileProcess, compileProcess.getErrorStream());
@@ -132,7 +146,13 @@ public class GradingService {
             "Main");
       } else if ("PYTHON".equalsIgnoreCase(programmingLanguage)) {
         Path mainPy = tempDir.resolve("main.py");
-        Files.writeString(mainPy, request.submission().sourceCode());
+        if (hasDriver) {
+          Path solutionPy = tempDir.resolve("solution.py");
+          Files.writeString(solutionPy, request.submission().sourceCode());
+          Files.writeString(mainPy, request.driverCode());
+        } else {
+          Files.writeString(mainPy, request.submission().sourceCode());
+        }
         runBuilder = new ProcessBuilder(
             "/usr/bin/time",
             "-f",
@@ -543,6 +563,9 @@ public class GradingService {
 
   // This function solves the problem that returns a collection of result where
   // which order the rows is printed doesn't matter
+  // input: actual output: ["banana", "apple"] - expected output: ["apple",
+  // "banana"]
+  // -> sorts and compares two List
 
   boolean unorderedLines(String a, String e) {
     if (a == null || e == null) {

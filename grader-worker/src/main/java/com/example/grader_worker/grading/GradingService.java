@@ -86,7 +86,13 @@ public class GradingService {
         String comparisonMode = assignment.getComparisonMode() != null
             ? assignment.getComparisonMode().name()
             : Assignment.ComparisonMode.NORMALIZED_LINES.name();
-        GradingJobRequest gradingJobRequest = new GradingJobRequest(submissionRequest, gradingRunRequest, testRequests, comparisonMode);
+        GradingJobRequest gradingJobRequest = new GradingJobRequest(
+            submissionRequest,
+            gradingRunRequest,
+            testRequests,
+            comparisonMode,
+            assignment.getDriverCode()
+        );
 
         String json = objectMapper.writeValueAsString(gradingJobRequest);
 

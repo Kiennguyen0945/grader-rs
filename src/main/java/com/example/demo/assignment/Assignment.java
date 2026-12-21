@@ -80,6 +80,12 @@ public class Assignment {
     @Column(nullable = false)
     private ComparisonMode comparisonMode = ComparisonMode.NORMALIZED_LINES;
 
+    @Column(columnDefinition = "TEXT")
+    private String starterCode;
+
+    @Column(columnDefinition = "TEXT")
+    private String driverCode;
+
     protected Assignment() {
     }
     public Assignment(
@@ -177,6 +183,22 @@ public class Assignment {
 
     public void setComparisonMode(ComparisonMode comparisonMode) {
         this.comparisonMode = comparisonMode == null ? ComparisonMode.NORMALIZED_LINES : comparisonMode;
+    }
+
+    public String getStarterCode() {
+        return starterCode;
+    }
+
+    public void setStarterCode(String starterCode) {
+        this.starterCode = starterCode;
+    }
+
+    public String getDriverCode() {
+        return driverCode;
+    }
+
+    public void setDriverCode(String driverCode) {
+        this.driverCode = driverCode;
     }
 
     public void setUser(User user) {

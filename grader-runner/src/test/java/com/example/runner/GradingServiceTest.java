@@ -36,9 +36,18 @@ class GradingServiceTest {
   }
 
   private GradingJobRequest createJob(String language, String sourceCode, List<TestRequest> tests, String comparisonMode) {
+    return createJob(language, sourceCode, tests, comparisonMode, null);
+  }
+
+  private GradingJobRequest createJob(
+      String language,
+      String sourceCode,
+      List<TestRequest> tests,
+      String comparisonMode,
+      String driverCode) {
     SubmissionRequest submission = new SubmissionRequest(1L, sourceCode, language, "RUNNING", null);
     GradingRunRequest gradingRun = new GradingRunRequest(1L, "RUNNING", null, LocalDateTime.now(), null, null);
-    return new GradingJobRequest(submission, gradingRun, tests, comparisonMode);
+    return new GradingJobRequest(submission, gradingRun, tests, comparisonMode, driverCode);
   }
 
   @Test
@@ -132,5 +141,57 @@ class GradingServiceTest {
 
     assertEquals("WRONG_ANSWER", result.submission().status());
     assertEquals(0.0, result.submission().submissionGrade());
+  }
+
+  @Test
+  void grade_pythonWithDriverCode_runsDriverAgainstSolution() throws Exception {
+    String studentCode = """
+        def add(a, b):
+            return a + b
+        """;
+    String driverCode = """
+        import solution
+        a, b = map(int, input().split())
+        print(solution.add(a, b))
+        """;
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "2 3\n", "5", 2000L, 65536L));
+
+    GradingResultResponse result = gradingService.grade(
+        createJob("PYTHON", studentCode, tests, "NORMALIZED_LINES", driverCode));
+
+    assertEquals("ACCEPTED", result.submission().status());
+    assertEquals(10.0, result.submission().submissionGrade());
+  }
+
+  @Test
+  void grade_javaWithDriverCode_compilesAndRunsBothFiles() throws Exception {
+    String studentCode = """
+        class Solution {
+            static double distance(int x1, int y1, int x2, int y2) {
+                int dx = x1 - x2;
+                int dy = y1 - y2;
+                return Math.sqrt(dx * dx + dy * dy);
+            }
+        }
+        """;
+    String driverCode = """
+        import java.util.Scanner;
+        public class Main {
+            public static void main(String[] args) {
+                Scanner sc = new Scanner(System.in);
+                System.out.println(Solution.distance(
+                    sc.nextInt(), sc.nextInt(), sc.nextInt(), sc.nextInt()));
+            }
+        }
+        """;
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "0 0 3 4\n", "5.0", 4000L, 262144L));
+
+    GradingResultResponse result = gradingService.grade(
+        createJob("JAVA", studentCode, tests, "TOKEN_FLOAT", driverCode));
+
+    assertEquals("ACCEPTED", result.submission().status());
+    assertEquals(10.0, result.submission().submissionGrade());
   }
 }
