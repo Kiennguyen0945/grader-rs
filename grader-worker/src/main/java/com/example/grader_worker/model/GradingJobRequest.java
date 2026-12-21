@@ -5,5 +5,6 @@ import java.util.List;
 public record GradingJobRequest(
     SubmissionRequest submission,
     GradingRunRequest gradingRun,
-    List<TestRequest> tests
+    List<TestRequest> tests,
+    String comparisonMode
 ) {}

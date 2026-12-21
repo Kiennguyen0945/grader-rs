@@ -32,9 +32,13 @@ class GradingServiceTest {
   }
 
   private GradingJobRequest createJob(String language, String sourceCode, List<TestRequest> tests) {
+    return createJob(language, sourceCode, tests, null);
+  }
+
+  private GradingJobRequest createJob(String language, String sourceCode, List<TestRequest> tests, String comparisonMode) {
     SubmissionRequest submission = new SubmissionRequest(1L, sourceCode, language, "RUNNING", null);
     GradingRunRequest gradingRun = new GradingRunRequest(1L, "RUNNING", null, LocalDateTime.now(), null, null);
-    return new GradingJobRequest(submission, gradingRun, tests);
+    return new GradingJobRequest(submission, gradingRun, tests, comparisonMode);
   }
 
   @Test
@@ -92,5 +96,41 @@ class GradingServiceTest {
     assertEquals("RUNTIME_ERROR", result.submissionTestResponses().get(0).status());
     assertEquals(null, result.submissionTestResponses().get(0).actualOutput());
     assertNotNull(result.submissionTestResponses().get(0).stderr());
+  }
+
+  @Test
+  void grade_pythonTokenFloatMode_returnsAcceptedWithinTolerance() throws Exception {
+    String sourceCode = "print('Distance: 4.99999')\n";
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "", "Distance: 5.0", 2000L, 65536L));
+
+    GradingResultResponse result = gradingService.grade(createJob("PYTHON", sourceCode, tests, "TOKEN_FLOAT"));
+
+    assertEquals("ACCEPTED", result.submission().status());
+    assertEquals(10.0, result.submission().submissionGrade());
+  }
+
+  @Test
+  void grade_pythonUnorderedLinesMode_returnsAcceptedRegardlessOfOrder() throws Exception {
+    String sourceCode = "print('Chi Kha')\nprint('An Gioi')\n";
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "", "An Gioi\nChi Kha", 2000L, 65536L));
+
+    GradingResultResponse result = gradingService.grade(createJob("PYTHON", sourceCode, tests, "UNORDERED_LINES"));
+
+    assertEquals("ACCEPTED", result.submission().status());
+    assertEquals(10.0, result.submission().submissionGrade());
+  }
+
+  @Test
+  void grade_pythonExactMode_rejectsTrailingNewlineMismatch() throws Exception {
+    String sourceCode = "print('5')\n";
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "", "5", 2000L, 65536L));
+
+    GradingResultResponse result = gradingService.grade(createJob("PYTHON", sourceCode, tests, "EXACT"));
+
+    assertEquals("WRONG_ANSWER", result.submission().status());
+    assertEquals(0.0, result.submission().submissionGrade());
   }
 }

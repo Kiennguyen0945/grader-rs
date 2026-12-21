@@ -83,7 +83,10 @@ public class GradingService {
         List<Test> tests = assignment.getTests();
         List<TestRequest> testRequests = addTests(gradingRun, tests);
 
-        GradingJobRequest gradingJobRequest = new GradingJobRequest(submissionRequest, gradingRunRequest, testRequests);
+        String comparisonMode = assignment.getComparisonMode() != null
+            ? assignment.getComparisonMode().name()
+            : Assignment.ComparisonMode.NORMALIZED_LINES.name();
+        GradingJobRequest gradingJobRequest = new GradingJobRequest(submissionRequest, gradingRunRequest, testRequests, comparisonMode);
 
         String json = objectMapper.writeValueAsString(gradingJobRequest);
 

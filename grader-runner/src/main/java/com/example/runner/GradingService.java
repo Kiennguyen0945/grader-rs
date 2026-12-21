@@ -254,7 +254,7 @@ public class GradingService {
             continue;
           }
 
-          boolean passed = stdout.trim().equals(tests.get(i).expectedOutput().trim());
+          boolean passed = compareOutput(stdout, tests.get(i).expectedOutput(), request.comparisonMode());
 
           if (passed) {
             passedTestCases += 1;
@@ -451,6 +451,19 @@ public class GradingService {
       case "NOT_RUN" -> "NOT_RUN";
       case "OUTPUT_LIMIT_EXCEEDED" -> "OUTPUT_LIMIT_EXCEEDED";
       default -> null;
+    };
+  }
+
+  boolean compareOutput(String actual, String expected, String comparisonMode) {
+    String mode = (comparisonMode == null || comparisonMode.isBlank())
+        ? "NORMALIZED_LINES"
+        : comparisonMode.trim().toUpperCase();
+    return switch (mode) {
+      case "EXACT" -> actual != null && actual.equals(expected);
+      case "TOKEN_FLOAT" -> compareTokensFloat(actual, expected, 1e-4, 1e-4);
+      case "UNORDERED_LINES" -> unorderedLines(actual, expected);
+      case "NORMALIZED_LINES" -> normalizeLines(actual).equals(normalizeLines(expected));
+      default -> normalizeLines(actual).equals(normalizeLines(expected));
     };
   }
 

@@ -76,6 +76,10 @@ public class Assignment {
     @Column
     private Integer submissionLimit;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ComparisonMode comparisonMode = ComparisonMode.NORMALIZED_LINES;
+
     protected Assignment() {
     }
     public Assignment(
@@ -111,6 +115,12 @@ public class Assignment {
     public enum ProgrammingLanguage {
         JAVA,
         PYTHON
+    }
+    public enum ComparisonMode {
+        EXACT,
+        NORMALIZED_LINES,
+        TOKEN_FLOAT,
+        UNORDERED_LINES
     }
 
     private static void validateTimes(
@@ -159,6 +169,14 @@ public class Assignment {
 
     public Integer getSubmissionLimit() {
         return submissionLimit;
+    }
+
+    public ComparisonMode getComparisonMode() {
+        return comparisonMode;
+    }
+
+    public void setComparisonMode(ComparisonMode comparisonMode) {
+        this.comparisonMode = comparisonMode == null ? ComparisonMode.NORMALIZED_LINES : comparisonMode;
     }
 
     public void setUser(User user) {
