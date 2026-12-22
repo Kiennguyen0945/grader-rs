@@ -45,6 +45,8 @@ public class AssignmentControllerTest {
                 null,
                 null,
                 null,
+                null,
+                null,
                 0,
                 0L
             );
@@ -72,6 +74,9 @@ public class AssignmentControllerTest {
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
                 null
             );
 
@@ -88,6 +93,8 @@ public class AssignmentControllerTest {
                 null,
                 null,
                 null,
+                null,
+                null,
                 0,
                 0L
             );
@@ -98,6 +105,9 @@ public class AssignmentControllerTest {
                 "B001",
                 "Print skibidi",
                 Assignment.AssignmentStatus.DRAFT,
+                null,
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -154,6 +164,9 @@ public class AssignmentControllerTest {
                 0,      // submissionLimit < 1 violates @Min(1)
                 null,
                 null,
+                null,
+                null,
+                null,
                 null
             );
 
@@ -180,6 +193,9 @@ public class AssignmentControllerTest {
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
                 null
             );
 
@@ -187,6 +203,9 @@ public class AssignmentControllerTest {
             eq(courseId),
             eq(userId),
             eq("B001"),
+            any(),
+            any(),
+            any(),
             any(),
             any(),
             any(),

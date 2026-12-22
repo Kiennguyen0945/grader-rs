@@ -1,6 +1,7 @@
 package com.example.demo.assignment;
 
 import com.example.demo.assignment.Assignment.AssignmentStatus;
+import com.example.demo.assignment.Assignment.ComparisonMode;
 import com.example.demo.assignment.Assignment.ProgrammingLanguage;
 import com.example.demo.course.Course;
 import com.example.demo.course.CourseRepository;
@@ -56,7 +57,10 @@ public class AssignmentService {
         Integer submissionLimit,
         LocalDateTime openingTime,
         LocalDateTime closingTime,
-        Set<ProgrammingLanguage> allowedLanguages
+        Set<ProgrammingLanguage> allowedLanguages,
+        ComparisonMode comparisonMode,
+        String starterCode,
+        String driverCode
     ) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course Not Found."));
@@ -80,6 +84,9 @@ public class AssignmentService {
             closingTime,
             allowedLanguages
         );
+        assignment.setComparisonMode(comparisonMode);
+        assignment.setStarterCode(starterCode);
+        assignment.setDriverCode(driverCode);
         return toDto(assignmentRepository.save(assignment));
     }
 
@@ -146,7 +153,7 @@ public class AssignmentService {
                 .map(SampleTestCaseDto::fromEntity)
                 .toList();
 
-        return AssignmentDetailResponseDto.fromEntity(assignment, sampleTests);
+        return AssignmentDetailResponseDto.fromEntity(assignment, sampleTests, isLecturer);
     }
 
 
@@ -160,7 +167,10 @@ public class AssignmentService {
             Integer submissionLimit,
             LocalDateTime openingTime,
             LocalDateTime closingTime,
-            Set<ProgrammingLanguage> allowedLanguages
+            Set<ProgrammingLanguage> allowedLanguages,
+            ComparisonMode comparisonMode,
+            String starterCode,
+            String driverCode
     ) {
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -200,6 +210,18 @@ public class AssignmentService {
 
         if (allowedLanguages != null) {
             assignment.setAllowedLanguages(allowedLanguages);
+        }
+
+        if (comparisonMode != null) {
+            assignment.setComparisonMode(comparisonMode);
+        }
+
+        if (starterCode != null) {
+            assignment.setStarterCode(starterCode);
+        }
+
+        if (driverCode != null) {
+            assignment.setDriverCode(driverCode);
         }
 
         if (openingTime != null || closingTime != null) {
@@ -260,9 +282,15 @@ public class AssignmentService {
             LocalDateTime openingTime,
             LocalDateTime closingTime,
             Set<ProgrammingLanguage> allowedLanguages,
+            ComparisonMode comparisonMode,
+            String starterCode,
+            String driverCode,
             List<SampleTestCaseDto> sampleTestCases
     ) {
-        public static AssignmentDetailResponseDto fromEntity(Assignment assignment, List<SampleTestCaseDto> sampleTestCases) {
+        public static AssignmentDetailResponseDto fromEntity(
+                Assignment assignment,
+                List<SampleTestCaseDto> sampleTestCases,
+                boolean includeDriverCode) {
             if (assignment == null) {
                 return null;
             }
@@ -278,6 +306,9 @@ public class AssignmentService {
                     assignment.getOpeningTime(),
                     assignment.getClosingTime(),
                     assignment.getAllowedLanguages() != null ? Set.copyOf(assignment.getAllowedLanguages()) : Set.of(),
+                    assignment.getComparisonMode(),
+                    assignment.getStarterCode(),
+                    includeDriverCode ? assignment.getDriverCode() : null,
                     sampleTestCases != null ? sampleTestCases : List.of()
             );
         }
@@ -295,6 +326,8 @@ public class AssignmentService {
         LocalDateTime openingTime,
         LocalDateTime closingTime,
         Set<ProgrammingLanguage> allowedLanguages,
+        ComparisonMode comparisonMode,
+        String starterCode,
         int testCount,
         long submissionCount
     ) {
@@ -315,6 +348,8 @@ public class AssignmentService {
                     assignment.getOpeningTime(),
                     assignment.getClosingTime(),
                     assignment.getAllowedLanguages() != null ? Set.copyOf(assignment.getAllowedLanguages()) : Set.of(),
+                    assignment.getComparisonMode(),
+                    assignment.getStarterCode(),
                     testCount,
                     submissionCount
             );

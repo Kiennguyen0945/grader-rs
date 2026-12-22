@@ -56,7 +56,10 @@ public class AssignmentResourceController {
                 request.submissionLimit(),
                 request.openingTime(),
                 request.closingTime(),
-                request.allowedLanguages()
+                request.allowedLanguages(),
+                request.comparisonMode(),
+                request.starterCode(),
+                request.driverCode()
         );
     }
 
@@ -93,7 +96,13 @@ public class AssignmentResourceController {
 
             LocalDateTime closingTime,
 
-            Set<Assignment.ProgrammingLanguage> allowedLanguages
+            Set<Assignment.ProgrammingLanguage> allowedLanguages,
+
+            Assignment.ComparisonMode comparisonMode,
+
+            String starterCode,
+
+            String driverCode
     ) {
     }
 }

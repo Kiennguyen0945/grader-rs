@@ -45,7 +45,10 @@ public class AssignmentController {
             request.submissionLimit(),
             request.openingTime(),
             request.closingTime(),
-            request.allowedLanguages()
+            request.allowedLanguages(),
+            request.comparisonMode(),
+            request.starterCode(),
+            request.driverCode()
     );
     }
 
@@ -59,7 +62,10 @@ public class AssignmentController {
         @Min(1) Integer submissionLimit,
         LocalDateTime openingTime,
         LocalDateTime closingTime,
-        Set<Assignment.ProgrammingLanguage> allowedLanguages
+        Set<Assignment.ProgrammingLanguage> allowedLanguages,
+        Assignment.ComparisonMode comparisonMode,
+        String starterCode,
+        String driverCode
     ) {}
     
 }
