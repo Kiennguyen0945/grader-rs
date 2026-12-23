@@ -85,8 +85,8 @@ public class AssignmentService {
             allowedLanguages
         );
         assignment.setComparisonMode(comparisonMode);
-        assignment.setStarterCode(starterCode);
-        assignment.setDriverCode(driverCode);
+        assignment.setStarterCode(normalizeCode(starterCode));
+        assignment.setDriverCode(normalizeCode(driverCode));
         return toDto(assignmentRepository.save(assignment));
     }
 
@@ -217,11 +217,11 @@ public class AssignmentService {
         }
 
         if (starterCode != null) {
-            assignment.setStarterCode(starterCode);
+            assignment.setStarterCode(normalizeCode(starterCode));
         }
 
         if (driverCode != null) {
-            assignment.setDriverCode(driverCode);
+            assignment.setDriverCode(normalizeCode(driverCode));
         }
 
         if (openingTime != null || closingTime != null) {
@@ -241,6 +241,10 @@ public class AssignmentService {
                 assignmentRepository.save(assignment)
         );
     }
+    private static String normalizeCode(String code) {
+        return (code == null || code.isBlank()) ? null : code;
+    }
+
     @Transactional
     public void deleteAssignment(Long id) {
         if (!assignmentRepository.existsById(id)) {
