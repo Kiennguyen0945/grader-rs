@@ -47,6 +47,8 @@ public class AssignmentController {
             request.closingTime(),
             request.allowedLanguages(),
             request.comparisonMode(),
+            request.floatAbsEps(),
+            request.floatRelEps(),
             request.starterCode(),
             request.driverCode()
     );
@@ -64,6 +66,8 @@ public class AssignmentController {
         LocalDateTime closingTime,
         Set<Assignment.ProgrammingLanguage> allowedLanguages,
         Assignment.ComparisonMode comparisonMode,
+        Double floatAbsEps,
+        Double floatRelEps,
         String starterCode,
         String driverCode
     ) {}

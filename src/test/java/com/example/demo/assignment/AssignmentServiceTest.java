@@ -86,7 +86,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.save(any(Assignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assignmentService.partialUpdateAssignment(
-                100L, null, "Updated Title", null, null, null, null, null, null, null, null, null);
+                100L, null, "Updated Title", null, null, null, null, null, null, null, null, null, null, null);
 
         assertEquals("Updated Title", existing.getTitle());
         assertEquals("def solve():\n    pass\n", existing.getStarterCode());
@@ -99,7 +99,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.save(any(Assignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assignmentService.partialUpdateAssignment(
-                100L, null, null, null, null, null, null, null, null, null, "", "");
+                100L, null, null, null, null, null, null, null, null, null, null, null, "", "");
 
         assertNull(existing.getStarterCode());
         assertNull(existing.getDriverCode());
@@ -111,7 +111,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.save(any(Assignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assignmentService.partialUpdateAssignment(
-                100L, null, null, null, null, null, null, null, null, null, "   \n\t  ", "\r\n  ");
+                100L, null, null, null, null, null, null, null, null, null, null, null, "   \n\t  ", "\r\n  ");
 
         assertNull(existing.getStarterCode());
         assertNull(existing.getDriverCode());
@@ -127,7 +127,7 @@ class AssignmentServiceTest {
 
         assignmentService.partialUpdateAssignment(
                 100L, null, null, null, null, null, null, null, null,
-                ComparisonMode.TOKEN_FLOAT, indentedStarter, indentedDriver);
+                ComparisonMode.TOKEN_FLOAT, null, null, indentedStarter, indentedDriver);
 
         assertEquals(ComparisonMode.TOKEN_FLOAT, existing.getComparisonMode());
         assertEquals(indentedStarter, existing.getStarterCode());
@@ -150,7 +150,7 @@ class AssignmentServiceTest {
         AssignmentService.AssignmentResponseDto result = assignmentService.createAssignment(
                 1L, 10L, "LAB2", "Oil Pouring", AssignmentStatus.DRAFT,
                 "desc", 5, null, null, Set.of(ProgrammingLanguage.PYTHON),
-                ComparisonMode.NORMALIZED_LINES, pythonCode, "   \n  ");
+                ComparisonMode.NORMALIZED_LINES, null, null, pythonCode, "   \n  ");
 
         assertEquals(pythonCode, result.starterCode());
         assertEquals(pythonCode, captor.getValue().getStarterCode());

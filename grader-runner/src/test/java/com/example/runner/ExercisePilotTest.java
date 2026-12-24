@@ -104,7 +104,7 @@ class ExercisePilotTest {
       String driverCode) {
     SubmissionRequest submission = new SubmissionRequest(1L, sourceCode, language, "RUNNING", null);
     GradingRunRequest gradingRun = new GradingRunRequest(1L, "RUNNING", null, LocalDateTime.now(), null, null);
-    return new GradingJobRequest(submission, gradingRun, tests, comparisonMode, driverCode);
+    return new GradingJobRequest(submission, gradingRun, tests, comparisonMode, null, null, driverCode);
   }
 
   @Test

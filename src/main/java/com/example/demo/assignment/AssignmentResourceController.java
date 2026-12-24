@@ -58,6 +58,8 @@ public class AssignmentResourceController {
                 request.closingTime(),
                 request.allowedLanguages(),
                 request.comparisonMode(),
+                request.floatAbsEps(),
+                request.floatRelEps(),
                 request.starterCode(),
                 request.driverCode()
         );
@@ -99,6 +101,10 @@ public class AssignmentResourceController {
             Set<Assignment.ProgrammingLanguage> allowedLanguages,
 
             Assignment.ComparisonMode comparisonMode,
+
+            Double floatAbsEps,
+
+            Double floatRelEps,
 
             String starterCode,
 

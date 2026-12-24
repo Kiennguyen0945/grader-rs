@@ -45,9 +45,20 @@ class GradingServiceTest {
       List<TestRequest> tests,
       String comparisonMode,
       String driverCode) {
+    return createJob(language, sourceCode, tests, comparisonMode, null, null, driverCode);
+  }
+
+  private GradingJobRequest createJob(
+      String language,
+      String sourceCode,
+      List<TestRequest> tests,
+      String comparisonMode,
+      Double floatAbsEps,
+      Double floatRelEps,
+      String driverCode) {
     SubmissionRequest submission = new SubmissionRequest(1L, sourceCode, language, "RUNNING", null);
     GradingRunRequest gradingRun = new GradingRunRequest(1L, "RUNNING", null, LocalDateTime.now(), null, null);
-    return new GradingJobRequest(submission, gradingRun, tests, comparisonMode, driverCode);
+    return new GradingJobRequest(submission, gradingRun, tests, comparisonMode, floatAbsEps, floatRelEps, driverCode);
   }
 
   @Test
@@ -117,6 +128,22 @@ class GradingServiceTest {
 
     assertEquals("ACCEPTED", result.submission().status());
     assertEquals(10.0, result.submission().submissionGrade());
+  }
+
+  @Test
+  void grade_pythonTokenFloatMode_respectsCustomTolerance() throws Exception {
+    String sourceCode = "print('0.0104')\n";
+    List<TestRequest> tests = List.of(
+        new TestRequest(1L, "", "0.01", 2000L, 65536L));
+
+    GradingResultResponse strictResult = gradingService.grade(
+        createJob("PYTHON", sourceCode, tests, "TOKEN_FLOAT", 1e-4, 1e-4, null));
+    assertEquals("WRONG_ANSWER", strictResult.submission().status());
+
+    GradingResultResponse relaxedResult = gradingService.grade(
+        createJob("PYTHON", sourceCode, tests, "TOKEN_FLOAT", 1e-3, 0.0, null));
+    assertEquals("ACCEPTED", relaxedResult.submission().status());
+    assertEquals(10.0, relaxedResult.submission().submissionGrade());
   }
 
   @Test

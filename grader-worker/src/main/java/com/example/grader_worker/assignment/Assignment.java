@@ -35,6 +35,12 @@ public class Assignment {
     @Column(nullable = false)
     private ComparisonMode comparisonMode = ComparisonMode.NORMALIZED_LINES;
 
+    @Column(name = "float_abs_eps")
+    private Double floatAbsEps;
+
+    @Column(name = "float_rel_eps")
+    private Double floatRelEps;
+
     @Column(columnDefinition = "TEXT")
     private String driverCode;
 
@@ -75,6 +81,12 @@ public class Assignment {
     public ComparisonMode getComparisonMode() {
         return comparisonMode;
     }
+    public Double getFloatAbsEps() {
+        return floatAbsEps;
+    }
+    public Double getFloatRelEps() {
+        return floatRelEps;
+    }
     public String getDriverCode() {
         return driverCode;
     }
@@ -91,6 +103,12 @@ public class Assignment {
     }
     public void setComparisonMode(ComparisonMode comparisonMode) {
         this.comparisonMode = comparisonMode == null ? ComparisonMode.NORMALIZED_LINES : comparisonMode;
+    }
+    public void setFloatAbsEps(Double floatAbsEps) {
+        this.floatAbsEps = floatAbsEps;
+    }
+    public void setFloatRelEps(Double floatRelEps) {
+        this.floatRelEps = floatRelEps;
     }
     public void setDriverCode(String driverCode) {
         this.driverCode = driverCode;

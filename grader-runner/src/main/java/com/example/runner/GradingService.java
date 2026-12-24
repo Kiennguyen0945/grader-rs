@@ -274,7 +274,12 @@ public class GradingService {
             continue;
           }
 
-          boolean passed = compareOutput(stdout, tests.get(i).expectedOutput(), request.comparisonMode());
+          boolean passed = compareOutput(
+              stdout,
+              tests.get(i).expectedOutput(),
+              request.comparisonMode(),
+              request.floatAbsEps(),
+              request.floatRelEps());
 
           if (passed) {
             passedTestCases += 1;
@@ -475,12 +480,27 @@ public class GradingService {
   }
 
   boolean compareOutput(String actual, String expected, String comparisonMode) {
+    return compareOutput(actual, expected, comparisonMode, null, null);
+  }
+
+  boolean compareOutput(
+      String actual,
+      String expected,
+      String comparisonMode,
+      Double floatAbsEps,
+      Double floatRelEps) {
     String mode = (comparisonMode == null || comparisonMode.isBlank())
         ? "NORMALIZED_LINES"
         : comparisonMode.trim().toUpperCase();
+    double absEps = (floatAbsEps != null && Double.isFinite(floatAbsEps) && floatAbsEps >= 0.0)
+        ? floatAbsEps
+        : 1e-4;
+    double relEps = (floatRelEps != null && Double.isFinite(floatRelEps) && floatRelEps >= 0.0)
+        ? floatRelEps
+        : 1e-4;
     return switch (mode) {
       case "EXACT" -> actual != null && actual.equals(expected);
-      case "TOKEN_FLOAT" -> compareTokensFloat(actual, expected, 1e-4, 1e-4);
+      case "TOKEN_FLOAT" -> compareTokensFloat(actual, expected, absEps, relEps);
       case "UNORDERED_LINES" -> unorderedLines(actual, expected);
       case "NORMALIZED_LINES" -> normalizeLines(actual).equals(normalizeLines(expected));
       default -> normalizeLines(actual).equals(normalizeLines(expected));

@@ -91,6 +91,8 @@ public class GradingService {
             gradingRunRequest,
             testRequests,
             comparisonMode,
+            assignment.getFloatAbsEps(),
+            assignment.getFloatRelEps(),
             assignment.getDriverCode()
         );
 

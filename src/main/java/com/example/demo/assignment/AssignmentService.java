@@ -59,6 +59,8 @@ public class AssignmentService {
         LocalDateTime closingTime,
         Set<ProgrammingLanguage> allowedLanguages,
         ComparisonMode comparisonMode,
+        Double floatAbsEps,
+        Double floatRelEps,
         String starterCode,
         String driverCode
     ) {
@@ -85,6 +87,8 @@ public class AssignmentService {
             allowedLanguages
         );
         assignment.setComparisonMode(comparisonMode);
+        assignment.setFloatAbsEps(floatAbsEps);
+        assignment.setFloatRelEps(floatRelEps);
         assignment.setStarterCode(normalizeCode(starterCode));
         assignment.setDriverCode(normalizeCode(driverCode));
         return toDto(assignmentRepository.save(assignment));
@@ -169,6 +173,8 @@ public class AssignmentService {
             LocalDateTime closingTime,
             Set<ProgrammingLanguage> allowedLanguages,
             ComparisonMode comparisonMode,
+            Double floatAbsEps,
+            Double floatRelEps,
             String starterCode,
             String driverCode
     ) {
@@ -214,6 +220,14 @@ public class AssignmentService {
 
         if (comparisonMode != null) {
             assignment.setComparisonMode(comparisonMode);
+        }
+
+        if (floatAbsEps != null) {
+            assignment.setFloatAbsEps(floatAbsEps);
+        }
+
+        if (floatRelEps != null) {
+            assignment.setFloatRelEps(floatRelEps);
         }
 
         if (starterCode != null) {
@@ -287,6 +301,8 @@ public class AssignmentService {
             LocalDateTime closingTime,
             Set<ProgrammingLanguage> allowedLanguages,
             ComparisonMode comparisonMode,
+            Double floatAbsEps,
+            Double floatRelEps,
             String starterCode,
             String driverCode,
             List<SampleTestCaseDto> sampleTestCases
@@ -311,6 +327,8 @@ public class AssignmentService {
                     assignment.getClosingTime(),
                     assignment.getAllowedLanguages() != null ? Set.copyOf(assignment.getAllowedLanguages()) : Set.of(),
                     assignment.getComparisonMode(),
+                    assignment.getFloatAbsEps(),
+                    assignment.getFloatRelEps(),
                     assignment.getStarterCode(),
                     includeDriverCode ? assignment.getDriverCode() : null,
                     sampleTestCases != null ? sampleTestCases : List.of()
@@ -331,6 +349,8 @@ public class AssignmentService {
         LocalDateTime closingTime,
         Set<ProgrammingLanguage> allowedLanguages,
         ComparisonMode comparisonMode,
+        Double floatAbsEps,
+        Double floatRelEps,
         String starterCode,
         int testCount,
         long submissionCount
@@ -353,6 +373,8 @@ public class AssignmentService {
                     assignment.getClosingTime(),
                     assignment.getAllowedLanguages() != null ? Set.copyOf(assignment.getAllowedLanguages()) : Set.of(),
                     assignment.getComparisonMode(),
+                    assignment.getFloatAbsEps(),
+                    assignment.getFloatRelEps(),
                     assignment.getStarterCode(),
                     testCount,
                     submissionCount
