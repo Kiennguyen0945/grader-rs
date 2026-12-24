@@ -19,6 +19,7 @@ import type {
   Course,
   FloatTolerancePreview,
   ProgrammingLanguage,
+  TestCase,
 } from '../types';
 
 const FLOAT_EPS_PRESETS = [
@@ -152,6 +153,7 @@ export function AssignmentEditorView(props: Props) {
   const [driverCode, setDriverCode] = useState('');
   const [codeTab, setCodeTab] = useState<'starter' | 'driver'>('starter');
   const [testCount, setTestCount] = useState(0);
+  const [testPreviews, setTestPreviews] = useState<TestCase[]>([]);
   const [status, setStatus] = useState<AssignmentStatus>('DRAFT');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -198,8 +200,18 @@ export function AssignmentEditorView(props: Props) {
           setStarterCode(detail.starterCode ?? '');
           setDriverCode(detail.driverCode ?? '');
           setStatus(detail.assignmentStatus);
-          const siblings = await data.assignments(detail.courseId).catch(() => []);
-          if (alive) setTestCount(siblings.find((a) => a.id === detail.id)?.testCount ?? 0);
+          const [siblings, testsList] = await Promise.all([
+            data.assignments(detail.courseId).catch(() => []),
+            data.tests(detail.id).catch(() => [] as TestCase[]),
+          ]);
+          if (alive) {
+            setTestCount(
+              siblings.find((a) => a.id === detail.id)?.testCount ?? testsList.length,
+            );
+            setTestPreviews(
+              [...testsList].sort((a, b) => a.displayOrder - b.displayOrder),
+            );
+          }
         } else if (list.length > 0) {
           setCourseId((current) => current || list[0].id);
         }
@@ -827,13 +839,119 @@ export function AssignmentEditorView(props: Props) {
           </div>
 
           <div className="card pad">
-            <h2 className="cardtitle" style={{ marginBottom: '10px' }}>
-              Test cases
-            </h2>
-            <p className="dim small">
-              {testCount} test case{testCount === 1 ? '' : 's'} attached to this assignment.
-            </p>
-            {assignmentId !== null ? (
+            <div className="toolbar" style={{ marginBottom: '10px' }}>
+              <h2 className="cardtitle">Test cases</h2>
+              <span className="spacer" />
+              {assignmentId !== null && testPreviews.length > 0 && (
+                <span className="mono dim small">
+                  {testPreviews.filter((t) => t.isPublic).length} pub ·{' '}
+                  {testPreviews.filter((t) => !t.isPublic).length} priv
+                </span>
+              )}
+            </div>
+            {assignmentId === null ? (
+              <p className="dim small">
+                After saving, you&apos;ll be taken straight to the test cases page.
+              </p>
+            ) : testPreviews.length === 0 ? (
+              <p className="dim small">
+                {testCount > 0
+                  ? `${testCount} test case${testCount === 1 ? '' : 's'} attached to this assignment.`
+                  : 'No test cases yet.'}
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {testPreviews.slice(0, 4).map((t) => (
+                  <div
+                    key={t.testId}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                      padding: '8px',
+                      borderRadius: '7px',
+                      background: 'var(--bg-well)',
+                      border: '1px solid var(--line-soft)',
+                      fontSize: '12px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span className="mono dim">{t.displayOrder}</span>
+                      <span
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {t.name || <span className="dim">untitled</span>}
+                      </span>
+                      <span
+                        className={t.isPublic ? 'pill vis-pub' : 'pill vis-priv'}
+                        style={{ fontSize: '9.5px', padding: '2px 6px' }}
+                      >
+                        <span className="dot" />
+                        {t.isPublic ? 'pub' : 'priv'}
+                      </span>
+                      <span className="mono dim" style={{ fontSize: '10.5px', whiteSpace: 'nowrap' }}>
+                        {((t.timeLimitMs ?? 0) / 1000).toFixed(1)}s · {Math.round((t.memoryLimitKib ?? 0) / 1024)}M
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="iolabel" style={{ fontSize: '9.5px', marginBottom: '2px' }}>Input</div>
+                        <pre
+                          className="mono dim"
+                          style={{
+                            margin: 0,
+                            padding: '4px 6px',
+                            borderRadius: '5px',
+                            background: 'var(--panel)',
+                            border: '1px solid var(--line-soft)',
+                            fontSize: '11px',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                            maxHeight: '64px',
+                            overflow: 'auto',
+                          }}
+                        >
+                          {t.input ? t.input.slice(0, 120) : '(none)'}
+                        </pre>
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="iolabel" style={{ fontSize: '9.5px', marginBottom: '2px' }}>Expected</div>
+                        <pre
+                          className="mono dim"
+                          style={{
+                            margin: 0,
+                            padding: '4px 6px',
+                            borderRadius: '5px',
+                            background: 'var(--panel)',
+                            border: '1px solid var(--line-soft)',
+                            fontSize: '11px',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                            maxHeight: '64px',
+                            overflow: 'auto',
+                          }}
+                        >
+                          {t.expectedOutput.slice(0, 120)}
+                        </pre>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {testPreviews.length > 4 && (
+                  <p className="dim small" style={{ margin: '2px 2px 0' }}>
+                    + {testPreviews.length - 4} more test case
+                    {testPreviews.length - 4 === 1 ? '' : 's'}
+                  </p>
+                )}
+              </div>
+            )}
+            {assignmentId !== null && (
               <button
                 className="btn btn-sec btn-sm"
                 style={{ width: '100%', marginTop: '10px' }}
@@ -841,10 +959,6 @@ export function AssignmentEditorView(props: Props) {
               >
                 Open test cases
               </button>
-            ) : (
-              <p className="dim small" style={{ marginTop: '10px' }}>
-                After saving, you&apos;ll be taken straight to the test cases page.
-              </p>
             )}
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AsgPill, Empty, Lamp, Terminal, comparisonModeMeta, fmtShort } from '../components/SharedUI';
 import { useSetCrumb } from '../state/crumb';
 import { data } from '../data';
@@ -11,7 +11,7 @@ interface FormState {
   expectedOutput: string;
   isPublic: boolean;
   timeLimitMs: string;
-  memoryLimitKib: string;
+  memoryLimitMb: string;
 }
 
 const EMPTY_FORM: FormState = {
@@ -20,7 +20,7 @@ const EMPTY_FORM: FormState = {
   expectedOutput: '',
   isPublic: false,
   timeLimitMs: '2000',
-  memoryLimitKib: '262144',
+  memoryLimitMb: '256',
 };
 
 type Filter = 'all' | 'public' | 'private';
@@ -37,30 +37,40 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const autoOpenedRef = useRef(false);
 
   const locked = submissionCount > 0;
   useSetCrumb(['Teaching'], assignment ? `${assignment.code} · Test cases` : 'Test cases');
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const detail = await data.assignment(assignmentId);
       const [siblings, list] = await Promise.all([
         data.assignments(detail.courseId).catch(() => []),
         data.tests(assignmentId),
       ]);
+      const count = siblings.find((a) => a.id === assignmentId)?.submissionCount ?? 0;
       setAssignment(detail);
-      setSubmissionCount(siblings.find((a) => a.id === assignmentId)?.submissionCount ?? 0);
+      setSubmissionCount(count);
       setTests(list);
       setError('');
+      if (!autoOpenedRef.current && list.length === 0 && count === 0) {
+        autoOpenedRef.current = true;
+        setEditing(null);
+        setForm(EMPTY_FORM);
+        setFormOpen(true);
+      }
     } catch (err: any) {
       setError(err?.message || 'Could not load the test cases.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
   useEffect(() => {
+    autoOpenedRef.current = false;
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId]);
@@ -90,7 +100,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
       expectedOutput: test.expectedOutput,
       isPublic: test.isPublic,
       timeLimitMs: String(test.timeLimitMs ?? 2000),
-      memoryLimitKib: String(test.memoryLimitKib ?? 262144),
+      memoryLimitMb: String(Math.round((test.memoryLimitKib ?? 262144) / 1024)),
     });
     setFormOpen(true);
     setNote('');
@@ -117,19 +127,51 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
         expectedOutput: form.expectedOutput,
         isPublic: form.isPublic,
         timeLimitMs: Number(form.timeLimitMs) || 2000,
-        memoryLimitKib: Number(form.memoryLimitKib) || 262144,
+        memoryLimitKib: Math.round((Number(form.memoryLimitMb) || 256) * 1024),
       };
       if (editing) {
         await data.updateTest(assignmentId, editing.testId, body);
         setNote('Test case updated.');
+        closeForm();
       } else {
         await data.createTest(assignmentId, body);
-        setNote('Test case added.');
+        setNote('Test case added — ready for the next one.');
+        setForm((prev) => ({
+          ...prev,
+          name: '',
+          input: '',
+          expectedOutput: '',
+        }));
+        nameInputRef.current?.focus();
       }
-      closeForm();
-      await load();
+      await load(true);
     } catch (err: any) {
       setError(err?.message || 'Could not save the test case.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setVisibility(test: TestCase, nextPublic: boolean) {
+    if (locked || busy || test.isPublic === nextPublic) return;
+    setBusy(true);
+    setError('');
+    setNote('');
+    try {
+      await data.updateTest(assignmentId, test.testId, {
+        name: test.name ?? null,
+        input: test.input ?? '',
+        expectedOutput: test.expectedOutput,
+        isPublic: nextPublic,
+        timeLimitMs: test.timeLimitMs ?? 2000,
+        memoryLimitKib: test.memoryLimitKib ?? 262144,
+      });
+      setNote(
+        `Test #${test.displayOrder} is now ${nextPublic ? 'public' : 'private'}.`,
+      );
+      await load(true);
+    } catch (err: any) {
+      setError(err?.message || 'Could not update test visibility.');
     } finally {
       setBusy(false);
     }
@@ -142,7 +184,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
     try {
       await data.deleteTest(assignmentId, test.testId);
       setNote('Test case deleted.');
-      await load();
+      await load(true);
     } catch (err: any) {
       setError(err?.message || 'Could not delete the test case.');
     } finally {
@@ -268,6 +310,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
             <div className="field">
               <label htmlFor="tc-name">Name</label>
               <input
+                ref={nameInputRef}
                 id="tc-name"
                 type="text"
                 placeholder="Sample: append three"
@@ -286,13 +329,14 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
               />
             </div>
             <div className="field">
-              <label htmlFor="tc-mem">Memory limit (KiB)</label>
+              <label htmlFor="tc-mem">Memory limit (MB)</label>
               <input
                 id="tc-mem"
                 type="number"
-                min={1024}
-                value={form.memoryLimitKib}
-                onChange={(e) => setForm({ ...form, memoryLimitKib: e.target.value })}
+                min={1}
+                step={1}
+                value={form.memoryLimitMb}
+                onChange={(e) => setForm({ ...form, memoryLimitMb: e.target.value })}
               />
             </div>
           </div>
@@ -329,7 +373,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
             </label>
             <span className="spacer" />
             <button className="btn btn-ghost btn-sm" onClick={closeForm} disabled={busy}>
-              Cancel
+              {editing ? 'Cancel' : 'Close'}
             </button>
             <button className="btn btn-primary btn-sm" onClick={submitForm} disabled={busy}>
               {busy ? <span className="spin" /> : null} {editing ? 'Save changes' : 'Add test case'}
@@ -379,10 +423,35 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
                   <td className="mono dim">{t.displayOrder}</td>
                   <td>{t.name || <span className="dim">untitled</span>}</td>
                   <td>
-                    <span className={t.isPublic ? 'pill vis-pub' : 'pill vis-priv'}>
-                      <span className="dot" />
-                      {t.isPublic ? 'public' : 'private'}
-                    </span>
+                    <div
+                      className="vis-seg"
+                      role="group"
+                      aria-label={`Visibility for test ${t.displayOrder}`}
+                      title={
+                        locked
+                          ? 'Visibility is locked after submissions exist'
+                          : 'Switch between public (sample) and private (hidden)'
+                      }
+                    >
+                      <button
+                        type="button"
+                        className={!t.isPublic ? 'on priv' : ''}
+                        aria-pressed={!t.isPublic}
+                        disabled={locked || busy}
+                        onClick={() => setVisibility(t, false)}
+                      >
+                        Private
+                      </button>
+                      <button
+                        type="button"
+                        className={t.isPublic ? 'on pub' : ''}
+                        aria-pressed={t.isPublic}
+                        disabled={locked || busy}
+                        onClick={() => setVisibility(t, true)}
+                      >
+                        Public
+                      </button>
+                    </div>
                   </td>
                   <td>
                     <pre

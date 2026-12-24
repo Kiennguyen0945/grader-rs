@@ -144,6 +144,12 @@ select.mini{background:var(--bg-well);border:1px solid var(--line);border-radius
 .st-ok{color:var(--ok)} .st-err{color:var(--err)} .st-ce{color:var(--ce)} .st-tle{color:var(--tle)} .st-mle{color:var(--mle)} .st-run{color:var(--run)} .st-queued{color:var(--queued)} .st-ole{color:var(--ce)}
 .st-draft{color:var(--accent-text)} .st-closed{color:var(--queued)} .st-pub{color:var(--ok)}
 .vis-pub{color:var(--mle)} .vis-priv{color:var(--violet-hi)}
+.vis-seg{display:inline-flex;align-items:center;padding:2px;border-radius:99px;background:var(--bg-well);border:1px solid var(--line-soft);gap:2px}
+.vis-seg button{border:none;background:transparent;color:var(--dim);font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:99px;cursor:pointer;transition:.15s;white-space:nowrap}
+.vis-seg button:hover:not(:disabled):not(.on){color:var(--ink);background:var(--panel-3)}
+.vis-seg button.on.pub{color:var(--mle);background:color-mix(in srgb, var(--mle) 16%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--mle) 42%, transparent)}
+.vis-seg button.on.priv{color:var(--violet-hi);background:color-mix(in srgb, var(--violet-hi) 16%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--violet-hi) 42%, transparent)}
+.vis-seg button:disabled{cursor:not-allowed;opacity:.6}
 .spin{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:rot .8s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
 .chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--accent-text);background:color-mix(in srgb, var(--amber) 12%, transparent);border:1px solid color-mix(in srgb, var(--amber) 35%, transparent);padding:3px 9px;border-radius:6px;letter-spacing:.05em}
