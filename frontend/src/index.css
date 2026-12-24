@@ -247,6 +247,7 @@ table.tbl{width:100%;border-collapse:collapse}
 .codetools .spacer{margin-left:auto}
 .kw{color:var(--syn-kw)} .str{color:var(--syn-str)} .cm{color:var(--syn-cm)}
 .io{background:var(--bg-well);border:1px solid var(--line-soft);border-radius:7px;padding:9px 12px;font-family:var(--mono);font-size:12px;white-space:pre-wrap;word-break:break-word;color:var(--code-ink)}
+.io.io-err{color:var(--rte);background:color-mix(in srgb, var(--rte) 8%, var(--bg-well));border-color:color-mix(in srgb, var(--rte) 35%, transparent)}
 .iolabel{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}
 .expandchev{transition:transform .18s;color:var(--dim)}
 tr.expanded .expandchev,.trow.expanded .expandchev{transform:rotate(90deg);color:var(--accent-text)}

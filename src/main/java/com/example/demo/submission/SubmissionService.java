@@ -211,6 +211,7 @@ public class SubmissionService {
             .toList();
 
         LocalDateTime submittedAt = latestRun != null ? latestRun.getCreatedAt() : null;
+        String errorString = latestRun != null ? latestRun.getErrorString() : null;
 
         return new SubmissionDetailResponseDto(
             submission.getId(),
@@ -225,6 +226,7 @@ public class SubmissionService {
             submittedAt,
             passedTests,
             totalTests,
+            errorString,
             sampleTestResults,
             testResults
         );
@@ -272,6 +274,7 @@ public class SubmissionService {
         LocalDateTime submittedAt,
         int passedTests,
         int totalTests,
+        String errorString,
         List<SubmissionTestResultDto> sampleTestResults,
         List<SubmissionTestResultDto> testResults
     ) {}

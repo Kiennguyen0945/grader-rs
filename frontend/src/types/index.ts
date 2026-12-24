@@ -121,12 +121,14 @@ export interface SubmissionTestResult {
   actualOutput?: string | null;
   executionTimeMs?: number | null;
   memoryUsedKib?: number | null;
+  stderr?: string | null;
 }
 
 /** `GET /api/submissions/{submissionId}` — SubmissionDetailResponseDto */
 export interface SubmissionDetail extends SubmissionSummary {
   passedTests: number;
   totalTests: number;
+  errorString?: string | null;
   /** public tests only (safe for students) */
   sampleTestResults: SubmissionTestResult[];
   /** every test — populated for lecturers only */

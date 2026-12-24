@@ -890,6 +890,13 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                     </div>
                   )}
 
+                  {detail?.errorString && (
+                    <div style={{ margin: '8px 0 12px' }}>
+                      <div className="iolabel" style={{ color: 'var(--ce)' }}>Compiler / run error</div>
+                      <div className="io io-err">{detail.errorString}</div>
+                    </div>
+                  )}
+
                   {results.length === 0 ? (
                     <p className="dim small" style={{ padding: '8px 2px' }}>
                       {isTerminal(activeStatus)
@@ -927,6 +934,12 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                               <div className="iolabel">Your output</div>
                               <div className="io">{r.actualOutput ?? '(none)'}</div>
                             </div>
+                            {r.stderr && (
+                              <div style={{ marginTop: '10px' }}>
+                                <div className="iolabel" style={{ color: 'var(--rte)' }}>Stderr</div>
+                                <div className="io io-err">{r.stderr}</div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

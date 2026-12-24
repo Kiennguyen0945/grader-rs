@@ -209,6 +209,15 @@ export function SubmissionReviewView({ submissionId }: { submissionId: number })
           </div>
 
 
+          {detail.errorString && (
+            <div className="card pad">
+              <div className="cardhead" style={{ padding: 0, border: 'none', marginBottom: '10px' }}>
+                <h2 className="cardtitle" style={{ color: 'var(--ce)' }}>Compiler / run error</h2>
+              </div>
+              <div className="io io-err">{detail.errorString}</div>
+            </div>
+          )}
+
           <div className="card">
             <div className="cardhead">
               <h2 className="cardtitle">Test results</h2>
@@ -301,6 +310,12 @@ export function SubmissionReviewView({ submissionId }: { submissionId: number })
                     <div className="io">{t.actualOutput ?? '—'}</div>
                   </div>
                 </div>
+                {t.stderr && (
+                  <div style={{ marginTop: '10px' }}>
+                    <div className="iolabel" style={{ color: 'var(--rte)' }}>Stderr</div>
+                    <div className="io io-err">{t.stderr}</div>
+                  </div>
+                )}
               </div>
             ))}
         </div>
