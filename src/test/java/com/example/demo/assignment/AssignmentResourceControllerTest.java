@@ -89,7 +89,7 @@ public class AssignmentResourceControllerTest {
                 0,
                 0L
             );
-        when(assignmentService.partialUpdateAssignment(eq(assignmentId), eq("B001"), anyString(), eq(Assignment.AssignmentStatus.DRAFT), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
+        when(assignmentService.partialUpdateAssignment(eq(assignmentId), eq("B001"), anyString(), eq(Assignment.AssignmentStatus.DRAFT), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
         .thenReturn(assignmentResponseDto);
         mockMvc.perform(patch("/api/assignments/" + assignmentId)
         .contentType(MediaType.APPLICATION_JSON)
@@ -136,6 +136,8 @@ public class AssignmentResourceControllerTest {
                 null,
                 null,
                 null,
+                null,
+                null,
                 null
             );
 
@@ -158,6 +160,8 @@ public class AssignmentResourceControllerTest {
                 null,
                 null,
                 java.util.Set.of(Assignment.ProgrammingLanguage.JAVA),
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -199,6 +203,8 @@ public class AssignmentResourceControllerTest {
                 nullable(Assignment.ComparisonMode.class),
                 nullable(Double.class),
                 nullable(Double.class),
+                nullable(Boolean.class),
+                nullable(Boolean.class),
                 nullable(String.class),
                 nullable(String.class)
         )).thenReturn(responseDto);

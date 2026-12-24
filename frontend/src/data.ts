@@ -8,6 +8,7 @@ import type {
   AssignmentDetail,
   AssignmentSummary,
   AssignmentUpsertPayload,
+  FloatTolerancePreview,
   Course,
   CourseLeaderboardResponse,
   CourseMember,
@@ -237,6 +238,23 @@ export const data = {
   async deleteAssignment(assignmentId: number): Promise<void> {
     if (isDemo()) return demo.demoDeleteAssignment(assignmentId);
     await apiRequest(`/assignments/${assignmentId}`, { method: 'DELETE' });
+  },
+
+  async previewFloatTolerance(
+    expected: number,
+    absEps?: number | null,
+    relEps?: number | null,
+  ): Promise<FloatTolerancePreview> {
+    if (isDemo()) {
+      const a = absEps ?? 1e-4;
+      const r = relEps ?? 1e-4;
+      const tol = Math.max(a, r * Math.abs(expected));
+      return { expected, min: expected - tol, max: expected + tol, effectiveTolerance: tol };
+    }
+    const params = new URLSearchParams({ expected: String(expected) });
+    if (absEps !== null && absEps !== undefined) params.set('absEps', String(absEps));
+    if (relEps !== null && relEps !== undefined) params.set('relEps', String(relEps));
+    return apiRequest<FloatTolerancePreview>(`/assignments/float-tolerance/preview?${params.toString()}`);
   },
 
   async leaderboard(

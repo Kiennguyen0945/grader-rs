@@ -86,7 +86,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.save(any(Assignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assignmentService.partialUpdateAssignment(
-                100L, null, "Updated Title", null, null, null, null, null, null, null, null, null, null, null);
+                100L, null, "Updated Title", null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertEquals("Updated Title", existing.getTitle());
         assertEquals("def solve():\n    pass\n", existing.getStarterCode());
@@ -99,7 +99,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.save(any(Assignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assignmentService.partialUpdateAssignment(
-                100L, null, null, null, null, null, null, null, null, null, null, null, "", "");
+                100L, null, null, null, null, null, null, null, null, null, null, null, null, null, "", "");
 
         assertNull(existing.getStarterCode());
         assertNull(existing.getDriverCode());
@@ -111,7 +111,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.save(any(Assignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assignmentService.partialUpdateAssignment(
-                100L, null, null, null, null, null, null, null, null, null, null, null, "   \n\t  ", "\r\n  ");
+                100L, null, null, null, null, null, null, null, null, null, null, null, null, null, "   \n\t  ", "\r\n  ");
 
         assertNull(existing.getStarterCode());
         assertNull(existing.getDriverCode());
@@ -127,11 +127,26 @@ class AssignmentServiceTest {
 
         assignmentService.partialUpdateAssignment(
                 100L, null, null, null, null, null, null, null, null,
-                ComparisonMode.TOKEN_FLOAT, null, null, indentedStarter, indentedDriver);
+                ComparisonMode.TOKEN_FLOAT, null, null, null, null, indentedStarter, indentedDriver);
 
         assertEquals(ComparisonMode.TOKEN_FLOAT, existing.getComparisonMode());
         assertEquals(indentedStarter, existing.getStarterCode());
         assertEquals(indentedDriver, existing.getDriverCode());
+    }
+
+    @Test
+    void partialUpdate_whenClearFloatFlagsAreTrue_resetsTolerancesToNull() {
+        existing.setFloatAbsEps(0.01);
+        existing.setFloatRelEps(0.001);
+        when(assignmentRepository.findById(100L)).thenReturn(Optional.of(existing));
+        when(assignmentRepository.save(any(Assignment.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assignmentService.partialUpdateAssignment(
+                100L, null, null, null, null, null, null, null, null,
+                ComparisonMode.TOKEN_FLOAT, null, null, true, true, null, null);
+
+        assertNull(existing.getFloatAbsEps());
+        assertNull(existing.getFloatRelEps());
     }
 
     @Test

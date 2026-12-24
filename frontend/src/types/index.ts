@@ -55,6 +55,8 @@ export interface AssignmentSummary {
   closingTime?: string | null;
   allowedLanguages?: ProgrammingLanguage[];
   comparisonMode?: ComparisonMode;
+  floatAbsEps?: number | null;
+  floatRelEps?: number | null;
   starterCode?: string | null;
   /** joined client-side from the course list */
   courseCode?: string;
@@ -92,8 +94,20 @@ export interface AssignmentUpsertPayload {
   closingTime?: string | null;
   allowedLanguages?: ProgrammingLanguage[];
   comparisonMode?: ComparisonMode;
+  floatAbsEps?: number | null;
+  floatRelEps?: number | null;
+  clearFloatAbsEps?: boolean;
+  clearFloatRelEps?: boolean;
   starterCode?: string | null;
   driverCode?: string | null;
+}
+
+/** `GET /api/assignments/float-tolerance/preview` — FloatToleranceHelper.AcceptedRange */
+export interface FloatTolerancePreview {
+  expected: number;
+  min: number;
+  max: number;
+  effectiveTolerance: number;
 }
 
 /** `GET /api/assignments/{assignmentId}/submissions` — SubmissionResponseDto */

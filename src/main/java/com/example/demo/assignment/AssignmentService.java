@@ -175,6 +175,8 @@ public class AssignmentService {
             ComparisonMode comparisonMode,
             Double floatAbsEps,
             Double floatRelEps,
+            Boolean clearFloatAbsEps,
+            Boolean clearFloatRelEps,
             String starterCode,
             String driverCode
     ) {
@@ -222,11 +224,15 @@ public class AssignmentService {
             assignment.setComparisonMode(comparisonMode);
         }
 
-        if (floatAbsEps != null) {
+        if (Boolean.TRUE.equals(clearFloatAbsEps)) {
+            assignment.setFloatAbsEps(null);
+        } else if (floatAbsEps != null) {
             assignment.setFloatAbsEps(floatAbsEps);
         }
 
-        if (floatRelEps != null) {
+        if (Boolean.TRUE.equals(clearFloatRelEps)) {
+            assignment.setFloatRelEps(null);
+        } else if (floatRelEps != null) {
             assignment.setFloatRelEps(floatRelEps);
         }
 

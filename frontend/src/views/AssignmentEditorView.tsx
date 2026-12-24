@@ -17,8 +17,37 @@ import type {
   AssignmentUpsertPayload,
   ComparisonMode,
   Course,
+  FloatTolerancePreview,
   ProgrammingLanguage,
 } from '../types';
+
+const FLOAT_EPS_PRESETS = [
+  { label: '1e-2', abs: '0.01', rel: '0' },
+  { label: '1e-3', abs: '0.001', rel: '0' },
+  { label: '1e-4 (default)', abs: '', rel: '' },
+  { label: '1e-6', abs: '0.000001', rel: '0' },
+];
+
+function toleranceSource(expected: number, rawAbs: string, rawRel: string): string {
+  const abs = parseOptionalNonNegative(rawAbs).value ?? 1e-4;
+  const rel = parseOptionalNonNegative(rawRel).value ?? 1e-4;
+  const relBound = rel * Math.abs(expected);
+  if (relBound > abs) return 'from relEps';
+  if (abs > relBound) return 'from absEps';
+  return 'absEps = relEps';
+}
+
+function fmtPreviewNum(n: number): string {
+  return String(Number(n.toPrecision(12)));
+}
+
+function parseOptionalNonNegative(raw: string): { valid: boolean; value: number | null } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { valid: true, value: null };
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0) return { valid: false, value: null };
+  return { valid: true, value: num };
+}
 
 const AVAILABLE_LANGUAGES: { value: ProgrammingLanguage; label: string }[] = [
   { value: 'JAVA', label: 'Java' },
@@ -114,6 +143,11 @@ export function AssignmentEditorView(props: Props) {
   const [closing, setClosing] = useState('');
   const [allowedLanguages, setAllowedLanguages] = useState<ProgrammingLanguage[]>(['JAVA']);
   const [comparisonMode, setComparisonMode] = useState<ComparisonMode>('NORMALIZED_LINES');
+  const [floatAbsEps, setFloatAbsEps] = useState('');
+  const [floatRelEps, setFloatRelEps] = useState('');
+  const [previewExpected, setPreviewExpected] = useState('3.14');
+  const [tolerancePreview, setTolerancePreview] = useState<FloatTolerancePreview | null>(null);
+  const [previewError, setPreviewError] = useState('');
   const [starterCode, setStarterCode] = useState('');
   const [driverCode, setDriverCode] = useState('');
   const [codeTab, setCodeTab] = useState<'starter' | 'driver'>('starter');
@@ -151,6 +185,16 @@ export function AssignmentEditorView(props: Props) {
             detail.allowedLanguages && detail.allowedLanguages.length > 0 ? detail.allowedLanguages : ['JAVA'],
           );
           setComparisonMode(detail.comparisonMode ?? 'NORMALIZED_LINES');
+          setFloatAbsEps(
+            detail.floatAbsEps !== null && detail.floatAbsEps !== undefined
+              ? String(detail.floatAbsEps)
+              : '',
+          );
+          setFloatRelEps(
+            detail.floatRelEps !== null && detail.floatRelEps !== undefined
+              ? String(detail.floatRelEps)
+              : '',
+          );
           setStarterCode(detail.starterCode ?? '');
           setDriverCode(detail.driverCode ?? '');
           setStatus(detail.assignmentStatus);
@@ -188,6 +232,47 @@ export function AssignmentEditorView(props: Props) {
   const driverFilename = isPython ? 'main.py' : 'Main.java';
   const activeMode = comparisonModeMeta(comparisonMode);
 
+  useEffect(() => {
+    if (comparisonMode !== 'TOKEN_FLOAT') {
+      setTolerancePreview(null);
+      setPreviewError('');
+      return;
+    }
+    const trimmedExpected = previewExpected.trim();
+    const expectedNum = Number(trimmedExpected);
+    if (!trimmedExpected || !Number.isFinite(expectedNum)) {
+      setTolerancePreview(null);
+      setPreviewError('Enter a valid finite number for sample expected output.');
+      return;
+    }
+    const absParsed = parseOptionalNonNegative(floatAbsEps);
+    const relParsed = parseOptionalNonNegative(floatRelEps);
+    if (!absParsed.valid || !relParsed.valid) {
+      setTolerancePreview(null);
+      setPreviewError('Tolerances must be valid non-negative numbers (e.g., 0.001 or 1e-4).');
+      return;
+    }
+
+    let alive = true;
+    setPreviewError('');
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await data.previewFloatTolerance(expectedNum, absParsed.value, relParsed.value);
+        if (alive) setTolerancePreview(res);
+      } catch (err: any) {
+        if (alive) {
+          setTolerancePreview(null);
+          setPreviewError(err?.message || 'Could not compute tolerance preview.');
+        }
+      }
+    }, 180);
+
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [comparisonMode, floatAbsEps, floatRelEps, previewExpected]);
+
   function insertStarterExample() {
     if (isPython) {
       setStarterCode(hasDriver ? STARTER_EXAMPLES.PYTHON_DRIVER : STARTER_EXAMPLES.PYTHON_STANDALONE);
@@ -219,6 +304,12 @@ export function AssignmentEditorView(props: Props) {
       setError('Closing time must be after opening time.');
       return;
     }
+    const absParsed = parseOptionalNonNegative(floatAbsEps);
+    const relParsed = parseOptionalNonNegative(floatRelEps);
+    if (comparisonMode === 'TOKEN_FLOAT' && (!absParsed.valid || !relParsed.valid)) {
+      setError('Float tolerances must be valid non-negative numbers (or left blank for default 1e-4).');
+      return;
+    }
     setSaving(true);
     try {
       const body: AssignmentUpsertPayload = {
@@ -231,6 +322,18 @@ export function AssignmentEditorView(props: Props) {
         closingTime: fromLocalInput(closing),
         allowedLanguages,
         comparisonMode,
+        ...(comparisonMode === 'TOKEN_FLOAT'
+          ? {
+              ...(absParsed.value === null
+                ? (props.mode === 'edit' ? { clearFloatAbsEps: true } : { floatAbsEps: null })
+                : { floatAbsEps: absParsed.value }),
+              ...(relParsed.value === null
+                ? (props.mode === 'edit' ? { clearFloatRelEps: true } : { floatRelEps: null })
+                : { floatRelEps: relParsed.value }),
+            }
+          : props.mode === 'edit'
+            ? { clearFloatAbsEps: true, clearFloatRelEps: true }
+            : { floatAbsEps: null, floatRelEps: null }),
         starterCode: props.mode === 'create' ? (hasStarter ? starterCode : null) : (hasStarter ? starterCode : ''),
         driverCode: props.mode === 'create' ? (hasDriver ? driverCode : null) : (hasDriver ? driverCode : ''),
       };
@@ -461,6 +564,99 @@ export function AssignmentEditorView(props: Props) {
               })}
             </div>
           </div>
+
+          {comparisonMode === 'TOKEN_FLOAT' && (
+            <div
+              className="io"
+              style={{
+                marginTop: '14px',
+                padding: '14px 16px',
+                fontFamily: 'inherit',
+                fontSize: '13px',
+                whiteSpace: 'normal',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                <b style={{ color: 'var(--ink)' }}>Float tolerance settings</b>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {FLOAT_EPS_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => {
+                        setFloatAbsEps(p.abs);
+                        setFloatRelEps(p.rel);
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="ed-abs-eps">Absolute (absEps)</label>
+                  <input
+                    id="ed-abs-eps"
+                    type="text"
+                    inputMode="decimal"
+                    className="mono"
+                    placeholder="0.0001 (default)"
+                    value={floatAbsEps}
+                    onChange={(e) => setFloatAbsEps(e.target.value)}
+                  />
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="ed-rel-eps">Relative (relEps)</label>
+                  <input
+                    id="ed-rel-eps"
+                    type="text"
+                    inputMode="decimal"
+                    className="mono"
+                    placeholder="0.0001 (default)"
+                    value={floatRelEps}
+                    onChange={(e) => setFloatRelEps(e.target.value)}
+                  />
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="ed-preview-exp">Sample expected</label>
+                  <input
+                    id="ed-preview-exp"
+                    type="text"
+                    inputMode="decimal"
+                    className="mono"
+                    placeholder="3.14"
+                    value={previewExpected}
+                    onChange={(e) => setPreviewExpected(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="small" style={{ marginTop: '10px', color: previewError ? 'var(--err)' : 'var(--mut)' }}>
+                {previewError ? (
+                  previewError
+                ) : tolerancePreview ? (
+                  <>
+                    Accepted range for <span className="mono">{fmtPreviewNum(tolerancePreview.expected)}</span>:{' '}
+                    <b className="mono" style={{ color: 'var(--ok)' }}>
+                      [{fmtPreviewNum(tolerancePreview.min)}, {fmtPreviewNum(tolerancePreview.max)}]
+                    </b>{' '}
+                    <span className="dim mono">
+                      (±{fmtPreviewNum(tolerancePreview.effectiveTolerance)},{' '}
+                      {toleranceSource(tolerancePreview.expected, floatAbsEps, floatRelEps)})
+                    </span>
+                  </>
+                ) : (
+                  <span className="dim">Computing accepted range…</span>
+                )}
+              </div>
+              <div className="dim small" style={{ marginTop: '4px' }}>
+                Passes when |actual − expected| ≤ absEps or |actual − expected| ≤ relEps × |expected|. Leave blank to use 1e-4.
+              </div>
+            </div>
+          )}
 
           <hr className="ed-divider" />
 

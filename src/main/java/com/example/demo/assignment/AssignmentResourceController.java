@@ -75,6 +75,8 @@ public class AssignmentResourceController {
                 request.comparisonMode(),
                 request.floatAbsEps(),
                 request.floatRelEps(),
+                request.clearFloatAbsEps(),
+                request.clearFloatRelEps(),
                 request.starterCode(),
                 request.driverCode()
         );
@@ -120,6 +122,10 @@ public class AssignmentResourceController {
             Double floatAbsEps,
 
             Double floatRelEps,
+
+            Boolean clearFloatAbsEps,
+
+            Boolean clearFloatRelEps,
 
             String starterCode,
 
