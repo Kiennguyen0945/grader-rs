@@ -1,15 +1,88 @@
 import { useEffect, useState } from 'react';
-import { AsgPill, Lamp, Terminal } from '../components/SharedUI';
+import { CodeEditor } from '../components/CodeEditor';
+import {
+  AsgPill,
+  COMPARISON_MODES,
+  Lamp,
+  Terminal,
+  comparisonModeMeta,
+} from '../components/SharedUI';
+import { useToast } from '../components/Toasts';
 import { useAuth } from '../state/auth';
 import { useSetCrumb } from '../state/crumb';
 import { data } from '../data';
 import { navigate } from '../router';
-import type { AssignmentStatus, Course, ProgrammingLanguage } from '../types';
+import type {
+  AssignmentStatus,
+  AssignmentUpsertPayload,
+  ComparisonMode,
+  Course,
+  ProgrammingLanguage,
+} from '../types';
 
 const AVAILABLE_LANGUAGES: { value: ProgrammingLanguage; label: string }[] = [
   { value: 'JAVA', label: 'Java' },
   { value: 'PYTHON', label: 'Python' },
 ];
+
+const STARTER_EXAMPLES = {
+  JAVA_STANDALONE: `import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Scanner sc = new Scanner(System.in);
+    // TODO: read input and print result
+  }
+}
+`,
+  JAVA_DRIVER: `class Solution {
+  // Implement the required methods or classes here.
+  public static int solve(int n) {
+    // TODO
+    return 0;
+  }
+}
+`,
+  PYTHON_STANDALONE: `import sys
+
+
+def main():
+    data = sys.stdin.read().strip().split()
+    # TODO: compute and print result
+
+
+if __name__ == "__main__":
+    main()
+`,
+  PYTHON_DRIVER: `def solve(n):
+    # TODO: implement and return the result
+    return 0
+`,
+};
+
+const DRIVER_EXAMPLES = {
+  JAVA: `import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Scanner sc = new Scanner(System.in);
+    int n = sc.nextInt();
+    System.out.println(Solution.solve(n));
+  }
+}
+`,
+  PYTHON: `import solution
+
+
+def main():
+    n = int(input().strip())
+    print(solution.solve(n))
+
+
+if __name__ == "__main__":
+    main()
+`,
+};
 
 type Props = { mode: 'create'; courseId: number } | { mode: 'edit'; assignmentId: number };
 
@@ -30,6 +103,7 @@ function fromLocalInput(value: string): string | null {
 
 export function AssignmentEditorView(props: Props) {
   const { session } = useAuth();
+  const { push } = useToast();
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState<number>(props.mode === 'create' ? props.courseId : 0);
   const [code, setCode] = useState('');
@@ -39,6 +113,10 @@ export function AssignmentEditorView(props: Props) {
   const [opening, setOpening] = useState('');
   const [closing, setClosing] = useState('');
   const [allowedLanguages, setAllowedLanguages] = useState<ProgrammingLanguage[]>(['JAVA']);
+  const [comparisonMode, setComparisonMode] = useState<ComparisonMode>('NORMALIZED_LINES');
+  const [starterCode, setStarterCode] = useState('');
+  const [driverCode, setDriverCode] = useState('');
+  const [codeTab, setCodeTab] = useState<'starter' | 'driver'>('starter');
   const [testCount, setTestCount] = useState(0);
   const [status, setStatus] = useState<AssignmentStatus>('DRAFT');
   const [loading, setLoading] = useState(true);
@@ -72,6 +150,9 @@ export function AssignmentEditorView(props: Props) {
           setAllowedLanguages(
             detail.allowedLanguages && detail.allowedLanguages.length > 0 ? detail.allowedLanguages : ['JAVA'],
           );
+          setComparisonMode(detail.comparisonMode ?? 'NORMALIZED_LINES');
+          setStarterCode(detail.starterCode ?? '');
+          setDriverCode(detail.driverCode ?? '');
           setStatus(detail.assignmentStatus);
           const siblings = await data.assignments(detail.courseId).catch(() => []);
           if (alive) setTestCount(siblings.find((a) => a.id === detail.id)?.testCount ?? 0);
@@ -89,6 +170,36 @@ export function AssignmentEditorView(props: Props) {
     };
   }, [props]);
 
+  const hasStarter = starterCode.trim().length > 0;
+  const hasDriver = driverCode.trim().length > 0;
+  const isMultiLang = allowedLanguages.length > 1;
+  const driverMultiLangError = hasDriver && isMultiLang;
+  const starterMultiLangWarning = !driverMultiLangError && hasStarter && isMultiLang;
+
+  const primaryLang = (allowedLanguages[0] ?? 'JAVA').toUpperCase();
+  const isPython = primaryLang === 'PYTHON';
+  const starterFilename = hasDriver
+    ? isPython
+      ? 'solution.py'
+      : 'Solution.java'
+    : isPython
+      ? 'main.py'
+      : 'Main.java';
+  const driverFilename = isPython ? 'main.py' : 'Main.java';
+  const activeMode = comparisonModeMeta(comparisonMode);
+
+  function insertStarterExample() {
+    if (isPython) {
+      setStarterCode(hasDriver ? STARTER_EXAMPLES.PYTHON_DRIVER : STARTER_EXAMPLES.PYTHON_STANDALONE);
+    } else {
+      setStarterCode(hasDriver ? STARTER_EXAMPLES.JAVA_DRIVER : STARTER_EXAMPLES.JAVA_STANDALONE);
+    }
+  }
+
+  function insertDriverExample() {
+    setDriverCode(isPython ? DRIVER_EXAMPLES.PYTHON : DRIVER_EXAMPLES.JAVA);
+  }
+
   async function save(nextStatus: AssignmentStatus) {
     setError('');
     setNote('');
@@ -100,13 +211,17 @@ export function AssignmentEditorView(props: Props) {
       setError('Select at least one programming language.');
       return;
     }
+    if (driverMultiLangError) {
+      setError('Driver code is single-language. Select only one language, or clear driver code.');
+      return;
+    }
     if (opening && closing && new Date(closing) <= new Date(opening)) {
       setError('Closing time must be after opening time.');
       return;
     }
     setSaving(true);
     try {
-      const body: Record<string, unknown> = {
+      const body: AssignmentUpsertPayload = {
         code: code.trim(),
         title: title.trim(),
         assignmentStatus: nextStatus,
@@ -115,16 +230,26 @@ export function AssignmentEditorView(props: Props) {
         openingTime: fromLocalInput(opening),
         closingTime: fromLocalInput(closing),
         allowedLanguages,
+        comparisonMode,
+        starterCode: props.mode === 'create' ? (hasStarter ? starterCode : null) : (hasStarter ? starterCode : ''),
+        driverCode: props.mode === 'create' ? (hasDriver ? driverCode : null) : (hasDriver ? driverCode : ''),
       };
       if (props.mode === 'create') {
         if (!session?.userId) throw new Error('Missing user id in the session token.');
         const created = await data.createAssignment(courseId, { ...body, userId: session.userId });
-        navigate(`/teach/courses/${created.courseId}`);
+        push('Assignment created — add test cases to start grading.', 'ok');
+        navigate(`/teach/assignments/${created.id}/tests`);
         return;
       }
       const updated = await data.updateAssignment(props.assignmentId, body);
       setStatus(updated.assignmentStatus);
-      setNote(nextStatus === 'PUBLISHED' ? 'Published. Students can see it now.' : 'Saved as draft.');
+      setNote(
+        nextStatus === 'PUBLISHED'
+          ? 'Published. Students can see it now.'
+          : nextStatus === 'CLOSED'
+            ? 'Assignment closed. New submissions are blocked.'
+            : 'Saved as draft.',
+      );
     } catch (err: any) {
       setError(err?.message || 'Could not save the assignment.');
     } finally {
@@ -300,7 +425,7 @@ export function AssignmentEditorView(props: Props) {
             <label htmlFor="ed-desc">Description</label>
             <textarea
               id="ed-desc"
-              rows={10}
+              rows={8}
               value={description}
               placeholder="What students must implement, with any constraints."
               onChange={(e) => setDescription(e.target.value)}
@@ -308,6 +433,123 @@ export function AssignmentEditorView(props: Props) {
             <div className="dim small" style={{ marginTop: '6px' }}>
               Plain text. Students see this on the assignment page once it is published.
             </div>
+          </div>
+
+          <hr className="ed-divider" />
+
+          <div className="field">
+            <label>Output comparison mode</label>
+            <div className="mode-grid" role="radiogroup" aria-label="Output comparison mode">
+              {COMPARISON_MODES.map((m) => {
+                const selected = comparisonMode === m.value;
+                return (
+                  <button
+                    key={m.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={selected ? 'mode-card on' : 'mode-card'}
+                    onClick={() => setComparisonMode(m.value)}
+                  >
+                    <span className="mc-top">
+                      <span className="mc-title">{m.label}</span>
+                      <span className="mc-code">{m.value}</span>
+                    </span>
+                    <span className="mc-desc">{m.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <hr className="ed-divider" />
+
+          <div className="field" style={{ marginBottom: 0 }}>
+            <div className="tabs" style={{ marginBottom: '12px' }}>
+              <button
+                type="button"
+                className={codeTab === 'starter' ? 'tab on' : 'tab'}
+                onClick={() => setCodeTab('starter')}
+              >
+                Starter code
+                <span className="cnt">{hasStarter ? 'set' : 'optional'}</span>
+              </button>
+              <button
+                type="button"
+                className={codeTab === 'driver' ? 'tab on' : 'tab'}
+                onClick={() => setCodeTab('driver')}
+              >
+                Driver code
+                <span className="cnt">{hasDriver ? 'set' : 'optional'}</span>
+              </button>
+            </div>
+
+            {driverMultiLangError && (
+              <div className="notice red" style={{ marginBottom: '12px' }}>
+                <Terminal />
+                <span>
+                  Driver code is single-language. Select only one language, or clear driver code.
+                </span>
+              </div>
+            )}
+
+            {starterMultiLangWarning && (
+              <div className="notice amber" style={{ marginBottom: '12px' }}>
+                <Lamp />
+                <span>
+                  Starter code is shared across all selected languages. Students choosing another
+                  language will see this same template.
+                </span>
+              </div>
+            )}
+
+            {codeTab === 'starter' ? (
+              <>
+                <CodeEditor
+                  id="ed-starter"
+                  value={starterCode}
+                  onChange={setStarterCode}
+                  filename={starterFilename}
+                  visibility="public"
+                  visibilityLabel="shown to students"
+                  placeholder="Optional starter template pre-filled in the student's editor…"
+                  onInsertTemplate={insertStarterExample}
+                />
+                <div className="dim small" style={{ marginTop: '8px' }}>
+                  Pre-fills the student&apos;s workspace editor when they have no saved draft or
+                  submission yet (and is restored when they click Reset). Leave empty to use the
+                  built-in language template.
+                </div>
+              </>
+            ) : (
+              <>
+                <CodeEditor
+                  id="ed-driver"
+                  value={driverCode}
+                  onChange={setDriverCode}
+                  filename={driverFilename}
+                  visibility="private"
+                  visibilityLabel="hidden from students"
+                  placeholder="Optional hidden test harness that invokes the student's code…"
+                  onInsertTemplate={insertDriverExample}
+                />
+                <div className="dim small" style={{ marginTop: '8px' }}>
+                  {isPython ? (
+                    <>
+                      Executed as <span className="mono">main.py</span> alongside the student&apos;s{' '}
+                      <span className="mono">solution.py</span>. Import their code with{' '}
+                      <span className="mono">import solution</span>. Never sent to students.
+                    </>
+                  ) : (
+                    <>
+                      Compiled as <span className="mono">Main.java</span> alongside the student&apos;s{' '}
+                      <span className="mono">Solution.java</span> (both in the same package) and run
+                      via <span className="mono">java Main</span>. Never sent to students.
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -329,19 +571,30 @@ export function AssignmentEditorView(props: Props) {
             <button
               className="btn btn-sec"
               style={{ width: '100%', marginBottom: '9px' }}
-              disabled={saving}
+              disabled={saving || driverMultiLangError}
               onClick={() => save('DRAFT')}
             >
-              {saving ? <span className="spin" /> : null} Save draft
+              {saving ? <span className="spin" /> : null}{' '}
+              {props.mode === 'create' ? 'Save draft & add tests' : 'Save draft'}
             </button>
             <button
               className="btn btn-primary"
               style={{ width: '100%' }}
-              disabled={saving}
+              disabled={saving || driverMultiLangError}
               onClick={() => save('PUBLISHED')}
             >
-              Publish to students
+              {props.mode === 'create' ? 'Publish & add tests' : 'Publish to students'}
             </button>
+            {props.mode === 'edit' && status === 'PUBLISHED' && (
+              <button
+                className="btn btn-sec btn-sm"
+                style={{ width: '100%', marginTop: '9px' }}
+                disabled={saving || driverMultiLangError}
+                onClick={() => save('CLOSED')}
+              >
+                Close assignment
+              </button>
+            )}
             {testCount === 0 && (
               <p className="dim small" style={{ marginTop: '10px' }}>
                 This assignment has 0 test cases. Publishing without tests will be flagged.
@@ -361,6 +614,24 @@ export function AssignmentEditorView(props: Props) {
 
           <div className="card pad">
             <h2 className="cardtitle" style={{ marginBottom: '10px' }}>
+              Grading setup
+            </h2>
+            <div className="ws-ruled">
+              <span className="k">Comparison</span>
+              <span className="v">{activeMode.label}</span>
+            </div>
+            <div className="ws-ruled">
+              <span className="k">Starter code</span>
+              <span className="v">{hasStarter ? 'Custom' : 'Default'}</span>
+            </div>
+            <div className="ws-ruled">
+              <span className="k">Driver code</span>
+              <span className="v">{hasDriver ? 'Hidden harness' : 'Standalone'}</span>
+            </div>
+          </div>
+
+          <div className="card pad">
+            <h2 className="cardtitle" style={{ marginBottom: '10px' }}>
               Test cases
             </h2>
             <p className="dim small">
@@ -376,7 +647,7 @@ export function AssignmentEditorView(props: Props) {
               </button>
             ) : (
               <p className="dim small" style={{ marginTop: '10px' }}>
-                Save the assignment first, then add test cases.
+                After saving, you&apos;ll be taken straight to the test cases page.
               </p>
             )}
           </div>
@@ -385,4 +656,3 @@ export function AssignmentEditorView(props: Props) {
     </section>
   );
 }
-

@@ -48,30 +48,33 @@ services:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
 
-  grader-worker:
-    build:
-      context: ./grader-worker
-      dockerfile: Dockerfile.grader-worker.yaml
-    depends_on:
-      - grader-postgres
-      - grader-rabbitmq
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://grader-postgres:5432/grader
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: password
-      SPRING_RABBITMQ_HOST: grader-rabbitmq
-      SPRING_RABBITMQ_PORT: 5672
-      SPRING_RABBITMQ_USERNAME: guest
-      SPRING_RABBITMQ_PASSWORD: guest
-    volumes:
-      - ./grader-worker:/app
-
+  # grader-worker:
+  #   build:
+  #     context: ./grader-worker
+  #     dockerfile: Dockerfile.grader-worker.yaml
+  #   depends_on:
+  #     - grader-postgres
+  #     - grader-rabbitmq
+  #   environment:
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://grader-postgres:5432/grader
+  #     SPRING_DATASOURCE_USERNAME: postgres
+  #     SPRING_DATASOURCE_PASSWORD: password
+  #     SPRING_RABBITMQ_HOST: grader-rabbitmq
+  #     SPRING_RABBITMQ_PORT: 5672
+  #     SPRING_RABBITMQ_USERNAME: guest
+  #     SPRING_RABBITMQ_PASSWORD: guest
+  #   volumes:
+  #     - ./grader-worker:/app
+  #
   grader-frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
       - "80:80"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - grader-backend
 

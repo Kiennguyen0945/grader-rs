@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AsgPill, Empty, Lamp, Terminal, fmtShort } from '../components/SharedUI';
+import { AsgPill, Empty, Lamp, Terminal, comparisonModeMeta, fmtShort } from '../components/SharedUI';
 import { useSetCrumb } from '../state/crumb';
 import { data } from '../data';
 import { navigate } from '../router';
@@ -210,13 +210,28 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
       </div>
 
       <div className="card pad" style={{ marginBottom: '16px' }}>
-        <div style={{ display: 'flex', gap: '18px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="chip">{publicCount} public</span>
           <span className="dim small">visible to students</span>
           <span className="chip" style={{ color: 'var(--violet-hi)', borderColor: 'color-mix(in srgb, var(--violet) 45%, transparent)' }}>
             {privateCount} private
           </span>
           <span className="dim small">hidden, used for full grading</span>
+          <span
+            className="langchip"
+            title={comparisonModeMeta(assignment.comparisonMode).description}
+            style={{ color: 'var(--accent-text)' }}
+          >
+            {assignment.comparisonMode ?? 'NORMALIZED_LINES'}
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            style={{ padding: '2px 6px' }}
+            onClick={() => navigate(`/teach/assignments/${assignment.id}/edit`)}
+          >
+            Change rule →
+          </button>
           <span className="spacer" style={{ marginLeft: 'auto' }} />
           <span className="mono dim small">{submissionCount} submissions</span>
         </div>

@@ -7,6 +7,7 @@ import type {
   AdminOverview,
   AssignmentDetail,
   AssignmentSummary,
+  AssignmentUpsertPayload,
   Course,
   CourseLeaderboardResponse,
   CourseMember,
@@ -223,12 +224,12 @@ export const data = {
     await apiRequest(`/assignments/${assignmentId}/tests/${testId}`, { method: 'DELETE' });
   },
 
-  async createAssignment(courseId: number, body: Record<string, unknown>): Promise<AssignmentSummary> {
+  async createAssignment(courseId: number, body: AssignmentUpsertPayload): Promise<AssignmentSummary> {
     if (isDemo()) return demo.demoCreateAssignment(courseId, body);
     return apiRequest<AssignmentSummary>(`/courses/${courseId}/assignments`, { method: 'POST', body });
   },
 
-  async updateAssignment(assignmentId: number, body: Record<string, unknown>): Promise<AssignmentSummary> {
+  async updateAssignment(assignmentId: number, body: AssignmentUpsertPayload): Promise<AssignmentSummary> {
     if (isDemo()) return demo.demoUpdateAssignment(assignmentId, body);
     return apiRequest<AssignmentSummary>(`/assignments/${assignmentId}`, { method: 'PATCH', body });
   },

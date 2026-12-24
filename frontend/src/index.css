@@ -408,5 +408,20 @@ tr.lb-top1 .lb-scorecell{color:var(--accent-text)}
 .role-student{color:var(--student)} .role-lecturer{color:var(--violet-hi)} .role-admin{color:var(--accent-text)}
 .tbl tr.clickable:hover{background:var(--panel-2)}
 .codebox pre{max-height:640px}
-@media (max-width:1100px){.grid3{grid-template-columns:1fr}.submitgrid{grid-template-columns:1fr}.stats.six{grid-template-columns:repeat(3,1fr)}}
+.codeeditor{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--code-bg)}
+.codeeditor .codetools{border-radius:0;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
+.codeeditor .codebox{border:none;border-radius:0}
+.codeeditor .codebox .gutter{overflow:hidden}
+.codeeditor .codebox textarea:focus{box-shadow:none;border:none}
+.mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mode-card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:11px 13px;border-radius:9px;border:1px solid var(--line);background:var(--bg-well);transition:.15s}
+.mode-card:hover{border-color:var(--dim);background:var(--panel-2)}
+.mode-card.on{border-color:var(--amber);background:color-mix(in srgb, var(--amber) 11%, transparent);box-shadow:0 0 0 1px color-mix(in srgb, var(--amber) 35%, transparent)}
+.mode-card .mc-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mode-card .mc-title{font-weight:600;font-size:13.5px;color:var(--ink)}
+.mode-card .mc-code{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--dim)}
+.mode-card.on .mc-code{color:var(--accent-text)}
+.mode-card .mc-desc{font-size:12px;color:var(--mut);line-height:1.4}
+.ed-divider{border:none;border-top:1px solid var(--line-soft);margin:20px 0 16px}
+@media (max-width:1100px){.grid3{grid-template-columns:1fr}.submitgrid{grid-template-columns:1fr}.stats.six{grid-template-columns:repeat(3,1fr)}.mode-grid{grid-template-columns:1fr}}
 

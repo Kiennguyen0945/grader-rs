@@ -1,6 +1,7 @@
 import type {
   AssignmentDetail,
   AssignmentSummary,
+  AssignmentUpsertPayload,
   Course,
   CourseMember,
   LeaderboardRow,
@@ -126,6 +127,8 @@ export const demoAssignments: AssignmentSummary[] = [
     openingTime: at(-1 * DAY),
     closingTime: at(2 * DAY + 9 * HOUR + 41 * MIN),
     allowedLanguages: ['JAVA'],
+    comparisonMode: 'NORMALIZED_LINES',
+    starterCode: TEMPLATE,
     timeLimitMs: 2000,
     memoryLimitKib: 262144,
   },
@@ -179,9 +182,16 @@ export const demoSampleTests: Record<number, SampleTestCase[]> = {
 
 export const assignmentsById = (id: number) => demoAssignments.find((a) => a.id === id);
 
+const demoDriverCodeById: Record<number, string | null> = {};
+
 export function demoAssignmentDetail(id: number): AssignmentDetail {
   const assignment = assignmentsById(id) ?? demoAssignments[2];
-  return { ...assignment, sampleTestCases: demoSampleTests[id] ?? [] };
+  return {
+    ...assignment,
+    comparisonMode: assignment.comparisonMode ?? 'NORMALIZED_LINES',
+    driverCode: demoDriverCodeById[assignment.id] ?? null,
+    sampleTestCases: demoSampleTests[id] ?? [],
+  };
 }
 
 export function assignmentsForCourse(courseId: number): AssignmentSummary[] {
@@ -502,30 +512,43 @@ export function demoReviewQueueFor(assignmentId: number): SubmissionSummary[] {
 
 /* ---- assignment mutations ---------------------------------------------- */
 
-export function demoCreateAssignment(courseId: number, body: Record<string, unknown>): AssignmentSummary {
+export function demoCreateAssignment(courseId: number, body: AssignmentUpsertPayload): AssignmentSummary {
+  const id = Math.max(...demoAssignments.map((a) => a.id)) + 1;
+  const starterCode = body.starterCode && !body.starterCode.trim() ? null : (body.starterCode ?? null);
+  const driverCode = body.driverCode && !body.driverCode.trim() ? null : (body.driverCode ?? null);
   const created: AssignmentSummary = {
-    id: Math.max(...demoAssignments.map((a) => a.id)) + 1,
+    id,
     courseId,
     code: String(body.code ?? 'NEW'),
     title: String(body.title ?? 'Untitled assignment'),
-    assignmentStatus: 'DRAFT',
-    description: (body.description as string) ?? null,
+    assignmentStatus: body.assignmentStatus ?? 'DRAFT',
+    description: body.description ?? null,
     submissionLimit: Number(body.submissionLimit ?? 3),
-    openingTime: (body.openingTime as string) ?? null,
-    closingTime: (body.closingTime as string) ?? null,
-    allowedLanguages: ['JAVA'],
+    openingTime: body.openingTime ?? null,
+    closingTime: body.closingTime ?? null,
+    allowedLanguages: body.allowedLanguages && body.allowedLanguages.length > 0 ? body.allowedLanguages : ['JAVA'],
+    comparisonMode: body.comparisonMode ?? 'NORMALIZED_LINES',
+    starterCode,
     courseCode: demoCourses.find((c) => c.id === courseId)?.code,
     testCount: 0,
     submissionCount: 0,
   };
+  demoDriverCodeById[id] = driverCode;
   demoAssignments.unshift(created);
   return created;
 }
 
-export function demoUpdateAssignment(assignmentId: number, body: Record<string, unknown>): AssignmentSummary {
+export function demoUpdateAssignment(assignmentId: number, body: AssignmentUpsertPayload): AssignmentSummary {
   const found = demoAssignments.find((a) => a.id === assignmentId);
   if (!found) throw new Error('Assignment not found.');
-  Object.assign(found, body);
+  const { driverCode, starterCode, ...rest } = body;
+  Object.assign(found, rest);
+  if (starterCode !== undefined) {
+    found.starterCode = starterCode && !starterCode.trim() ? null : (starterCode ?? null);
+  }
+  if (driverCode !== undefined) {
+    demoDriverCodeById[assignmentId] = driverCode && !driverCode.trim() ? null : (driverCode ?? null);
+  }
   return found;
 }
 

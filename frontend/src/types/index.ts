@@ -23,6 +23,12 @@ export type TestStatus = SubmissionStatus | 'PASSED';
 
 export type ProgrammingLanguage = 'JAVA' | 'PYTHON' | string;
 
+export type ComparisonMode =
+  | 'NORMALIZED_LINES'
+  | 'EXACT'
+  | 'TOKEN_FLOAT'
+  | 'UNORDERED_LINES';
+
 /** `GET /api/courses` (Course entity). Only the flat fields are relied upon. */
 export interface Course {
   id: number;
@@ -48,6 +54,8 @@ export interface AssignmentSummary {
   openingTime?: string | null;
   closingTime?: string | null;
   allowedLanguages?: ProgrammingLanguage[];
+  comparisonMode?: ComparisonMode;
+  starterCode?: string | null;
   /** joined client-side from the course list */
   courseCode?: string;
   /** aggregates added by AssignmentResponseDto */
@@ -68,7 +76,24 @@ export interface SampleTestCase {
 
 /** `GET /api/assignments/{assignmentId}` — AssignmentDetailResponseDto */
 export interface AssignmentDetail extends AssignmentSummary {
+  /** populated for lecturers/admins only; null for students */
+  driverCode?: string | null;
   sampleTestCases: SampleTestCase[];
+}
+
+export interface AssignmentUpsertPayload {
+  userId?: number;
+  code?: string;
+  title?: string;
+  assignmentStatus?: AssignmentStatus;
+  description?: string | null;
+  submissionLimit?: number | null;
+  openingTime?: string | null;
+  closingTime?: string | null;
+  allowedLanguages?: ProgrammingLanguage[];
+  comparisonMode?: ComparisonMode;
+  starterCode?: string | null;
+  driverCode?: string | null;
 }
 
 /** `GET /api/assignments/{assignmentId}/submissions` — SubmissionResponseDto */

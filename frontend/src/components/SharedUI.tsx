@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { AssignmentStatus, SubmissionStatus, TestStatus } from '../types';
+import type { AssignmentStatus, ComparisonMode, SubmissionStatus, TestStatus } from '../types';
 
 /* ---------------------------------------------------------------------------
  * Icons — copied from the prototype markup (same paths, same stroke widths)
@@ -216,6 +216,39 @@ export const subStatusClass = (s: SubmissionStatus) => SUB_STATUS_CLASS[s] ?? 's
 export const subStatusLabel = (s: SubmissionStatus) => SUB_STATUS_LABEL[s] ?? String(s).toLowerCase();
 export const asgStatusClass = (s: AssignmentStatus) => ASG_STATUS_CLASS[s] ?? 'st-draft';
 export const asgStatusLabel = (s: AssignmentStatus) => ASG_STATUS_LABEL[s] ?? String(s).toLowerCase();
+
+export interface ComparisonModeMeta {
+  value: ComparisonMode;
+  label: string;
+  description: string;
+}
+
+export const COMPARISON_MODES: ComparisonModeMeta[] = [
+  {
+    value: 'NORMALIZED_LINES',
+    label: 'Normalized lines',
+    description: 'Trims trailing spaces per line and outer blank lines. Recommended default.',
+  },
+  {
+    value: 'EXACT',
+    label: 'Exact match',
+    description: 'Byte-for-byte comparison including all spaces and newlines.',
+  },
+  {
+    value: 'TOKEN_FLOAT',
+    label: 'Float tokens (±1e-4)',
+    description: 'Splits on whitespace; numbers allow 1e-4 abs/rel error, text matches exactly.',
+  },
+  {
+    value: 'UNORDERED_LINES',
+    label: 'Unordered lines',
+    description: 'Ignores line order and blank lines; trims trailing spaces per line.',
+  },
+];
+
+export function comparisonModeMeta(mode?: ComparisonMode | null): ComparisonModeMeta {
+  return COMPARISON_MODES.find((m) => m.value === mode) ?? COMPARISON_MODES[0];
+}
 
 export function AsgPill({ status }: { status: AssignmentStatus }) {
   return (

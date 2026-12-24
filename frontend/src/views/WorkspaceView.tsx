@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  comparisonModeMeta,
   Countdown,
   Empty,
   Eye,
@@ -80,6 +81,8 @@ if __name__ == "__main__":
 };
 
 const templateFor = (lang: ProgrammingLanguage) => TEMPLATES[lang.toUpperCase()] ?? TEMPLATES.JAVA;
+const starterFor = (lang: ProgrammingLanguage, asg?: AssignmentDetail | null) =>
+  asg?.starterCode && asg.starterCode.trim().length > 0 ? asg.starterCode : templateFor(lang);
 const filenameFor = (lang: ProgrammingLanguage) => (lang.toUpperCase() === 'PYTHON' ? 'main.py' : 'Main.java');
 const langLabel = (lang: ProgrammingLanguage) => (lang.toUpperCase() === 'PYTHON' ? 'Python' : 'Java');
 const draftKey = (assignmentId: number, lang: ProgrammingLanguage) => `lamplight-draft-${assignmentId}-${lang.toUpperCase()}`;
@@ -257,7 +260,16 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
           target && (!target.programmingLanguage || target.programmingLanguage === initialLang)
             ? target.sourceCode
             : undefined;
-        setCode(draft ?? targetMatchingCode ?? templateFor(initialLang));
+        setCode(draft ?? targetMatchingCode ?? starterFor(initialLang, loaded));
+        setSaveLabel(
+          draft !== null
+            ? 'draft loaded'
+            : targetMatchingCode !== undefined
+              ? 'submission loaded'
+              : loaded.starterCode?.trim()
+                ? 'starter code loaded'
+                : 'template loaded',
+        );
         if (target) {
           setActiveId(target.submissionId);
           setDetail(null);
@@ -323,8 +335,16 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
       .reverse()
       .find((s) => s.programmingLanguage?.toUpperCase() === nextLang.toUpperCase());
     setLanguage(nextLang);
-    setCode(draft ?? matchingSub?.sourceCode ?? templateFor(nextLang));
-    setSaveLabel(draft !== null ? 'draft loaded' : 'template loaded');
+    setCode(draft ?? matchingSub?.sourceCode ?? starterFor(nextLang, assignment));
+    setSaveLabel(
+      draft !== null
+        ? 'draft loaded'
+        : matchingSub
+          ? 'submission loaded'
+          : assignment?.starterCode?.trim()
+            ? 'starter code loaded'
+            : 'template loaded',
+    );
   }
 
   async function handleSubmit() {
@@ -348,8 +368,8 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   }
 
   function handleReset() {
-    setCode(templateFor(language));
-    setSaveLabel('template loaded');
+    setCode(starterFor(language, assignment));
+    setSaveLabel(assignment?.starterCode?.trim() ? 'starter code loaded' : 'template loaded');
   }
 
   function handleCopy() {
@@ -526,6 +546,10 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                     <span className="v">
                       {limit} · best counts ({attemptsLeft} left)
                     </span>
+                  </div>
+                  <div className="ws-ruled" title={comparisonModeMeta(assignment.comparisonMode).description}>
+                    <span className="k">Comparison</span>
+                    <span className="v">{comparisonModeMeta(assignment.comparisonMode).label}</span>
                   </div>
                   {assignment.timeLimitMs && (
                     <div className="ws-ruled">
