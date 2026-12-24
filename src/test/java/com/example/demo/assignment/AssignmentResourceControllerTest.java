@@ -214,6 +214,27 @@ public class AssignmentResourceControllerTest {
     }
 
     @Test
+    void previewFloatTolerance_returnsAcceptedRange() throws Exception {
+        mockMvc.perform(get("/api/assignments/float-tolerance/preview")
+                        .param("expected", "3.14")
+                        .param("absEps", "0.01")
+                        .param("relEps", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expected").value(3.14))
+                .andExpect(jsonPath("$.effectiveTolerance").value(0.01))
+                .andExpect(jsonPath("$.min").value(org.hamcrest.Matchers.closeTo(3.13, 1e-12)))
+                .andExpect(jsonPath("$.max").value(org.hamcrest.Matchers.closeTo(3.15, 1e-12)));
+    }
+
+    @Test
+    void previewFloatTolerance_negativeTolerance_returnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/assignments/float-tolerance/preview")
+                        .param("expected", "3.14")
+                        .param("absEps", "-0.01"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void exportAssignmentResults_returnsCsvAttachment() throws Exception {
         Long assignmentId = 10L;
         com.example.demo.course.CourseExportService.CsvExportResult result =

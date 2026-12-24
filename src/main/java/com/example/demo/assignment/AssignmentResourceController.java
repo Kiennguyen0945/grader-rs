@@ -5,10 +5,12 @@ import java.util.Set;
 
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.demo.course.CourseExportService;
 import com.example.demo.user.CustomUserPrincipal;
@@ -29,6 +31,19 @@ public class AssignmentResourceController {
             CourseExportService courseExportService) {
         this.assignmentService = assignmentService;
         this.courseExportService = courseExportService;
+    }
+
+    /** Preview the accepted float range for a sample expected value and tolerance pair. */
+    @GetMapping("/float-tolerance/preview")
+    public FloatToleranceHelper.AcceptedRange previewFloatTolerance(
+            @RequestParam double expected,
+            @RequestParam(required = false) Double absEps,
+            @RequestParam(required = false) Double relEps) {
+        try {
+            return FloatToleranceHelper.acceptedRange(expected, absEps, relEps);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
     }
 
     @GetMapping("/{assignmentId}")
