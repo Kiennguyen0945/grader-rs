@@ -239,7 +239,8 @@ public class SubmissionService {
         String expectedOutput,
         String actualOutput,
         Long executionTimeMs,
-        Long memoryUsedKib
+        Long memoryUsedKib,
+        String stderr
     ) {
         public static SubmissionTestResultDto fromEntity(SubmissionTest st) {
             Test t = st.getTest();
@@ -252,7 +253,8 @@ public class SubmissionService {
                 t.getExpectedOutput(),
                 st.getActualOutput(),
                 st.getExecutionTimeMs(),
-                st.getMemoryUsedKib()
+                st.getMemoryUsedKib(),
+                st.getStderr()
             );
         }
     }

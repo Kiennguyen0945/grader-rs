@@ -43,7 +43,8 @@ public class SubmissionTestService {
         SubmissionTest.Status status,
         String actualOutput,
         Long memoryUsedKib,
-        Long executionTimeMs
+        Long executionTimeMs,
+        String stderr
     ) {
         public static SubmissionTestResponseDto fromEntity(SubmissionTest submissionTest) {
             return new SubmissionTestResponseDto(
@@ -52,7 +53,8 @@ public class SubmissionTestService {
                 submissionTest.getStatus(), 
                 normalizeLineEndings(submissionTest.getActualOutput()), 
                 submissionTest.getMemoryUsedKib(), 
-                submissionTest.getExecutionTimeMs()
+                submissionTest.getExecutionTimeMs(),
+                normalizeLineEndings(submissionTest.getStderr())
             );
         }
     }
