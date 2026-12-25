@@ -22,6 +22,7 @@ import {
   Terminal,
 } from '../components/SharedUI';
 import { useToast } from '../components/Toasts';
+import { CodeMirrorEditor, EditorToolbarControls, useFormatter } from '../components/CodeMirrorEditor';
 import { useSetCrumb } from '../state/crumb';
 import { useHashQuery } from '../router';
 import { data } from '../data';
@@ -131,8 +132,16 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const aliveRef = useRef(true);
   const activeIdRef = useRef<number | null>(null);
   const splitRef = useRef<HTMLDivElement | null>(null);
-  const areaRef = useRef<HTMLTextAreaElement | null>(null);
-  const gutterRef = useRef<HTMLDivElement | null>(null);
+  const codeRef = useRef(code);
+  codeRef.current = code;
+  const submitRef = useRef<() => void>(() => {});
+  const { formatting, format: handleFormat } = useFormatter(
+    () => codeRef.current,
+    setCode,
+    language.toUpperCase() === 'PYTHON' ? 'python' : 'java',
+    (msg) => push(msg, 'err'),
+  );
+  const handleModEnter = useMemo(() => () => submitRef.current(), []);
 
   useSetCrumb([courseCode || 'Workspace'], assignment ? `${assignment.code} · ${assignment.title}` : 'Workspace');
 
@@ -379,23 +388,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
     );
   }
 
-  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-      e.preventDefault();
-      handleSubmit();
-      return;
-    }
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const el = e.currentTarget;
-      const start = el.selectionStart;
-      const end = el.selectionEnd;
-      setCode(`${code.slice(0, start)}  ${code.slice(end)}`);
-      requestAnimationFrame(() => {
-        el.selectionStart = el.selectionEnd = start + 2;
-      });
-    }
-  }
+  submitRef.current = handleSubmit;
 
   function startDrag(e: React.MouseEvent) {
     e.preventDefault();
@@ -678,6 +671,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
               <span className="mono dim small" id="ws-count">
                 {code.length} chars · {lines} lines
               </span>
+              <EditorToolbarControls onFormat={handleFormat} formatting={formatting} />
               <button className="iconbtn" title="Copy code" onClick={handleCopy}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                   <rect x="9" y="9" width="12" height="12" rx="2" />
@@ -686,24 +680,13 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
               </button>
             </div>
             <div className="codebox">
-              <div className="gutter" id="ws-gut" ref={gutterRef}>
-                {Array.from({ length: lines }, (_, i) => (
-                  <React.Fragment key={i}>
-                    {i + 1}
-                    <br />
-                  </React.Fragment>
-                ))}
-              </div>
-              <textarea
+              <CodeMirrorEditor
                 id="ws-area"
-                ref={areaRef}
-                spellCheck={false}
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
-                onKeyDown={handleKeyDown}
-                onScroll={(e) => {
-                  if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
-                }}
+                onChange={setCode}
+                lang={language.toUpperCase() === 'PYTHON' ? 'python' : 'java'}
+                onModEnter={handleModEnter}
+                onFormatShortcut={handleFormat}
               />
             </div>
           </div>

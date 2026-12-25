@@ -12,6 +12,7 @@
   --student:#8FA8C8;
   --code-bg:#1A141B; --code-ink:#D8CBBA; --code-gut:#5E4F58; --code-gut-bg:rgba(0,0,0,.14);
   --syn-kw:#B79BC6; --syn-str:#A2CB92; --syn-cm:#6E5E68;
+  --syn-num:#E8A86A; --syn-type:#E8C77E; --syn-fn:#8FB8D8; --syn-meta:#D99A8C;
   --overlay:rgba(20,14,19,.66);
   --sh-card:0 10px 26px rgba(0,0,0,.18); --sh-hover:0 18px 36px rgba(0,0,0,.32);
   --sh-login:0 30px 60px rgba(0,0,0,.4); --sh-pop:0 24px 50px rgba(0,0,0,.5);
@@ -38,6 +39,7 @@
   --student:#48699B;
   --code-bg:#F3E9DB; --code-ink:#3A2E39; --code-gut:#A7968F; --code-gut-bg:rgba(122,84,40,.06);
   --syn-kw:#7C5A8A; --syn-str:#4F7A3E; --syn-cm:#9A8A93;
+  --syn-num:#A65E22; --syn-type:#8A6A12; --syn-fn:#2F6690; --syn-meta:#A2473A;
   --overlay:rgba(84,62,40,.4);
   --sh-card:0 10px 26px rgba(122,84,40,.13); --sh-hover:0 18px 36px rgba(122,84,40,.18);
   --sh-login:0 30px 60px rgba(122,84,40,.22); --sh-pop:0 24px 50px rgba(122,84,40,.2);
@@ -248,6 +250,14 @@ table.tbl{width:100%;border-collapse:collapse}
 .codebox pre{padding:13px 15px;overflow:auto;flex:1;color:var(--code-ink);white-space:pre}
 .codebox textarea{flex:1;background:transparent;border:none;resize:none;padding:13px 15px;color:var(--code-ink);font-family:var(--mono);font-size:12.6px;line-height:1.65;white-space:pre;overflow:auto}
 .codebox textarea:focus{outline:none}
+.codebox .cm-host{flex:1;min-width:0;line-height:1.6}
+.codebox .cm-host > div{height:100%}
+.fontctl{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none}
+.fontctl button{border:none;background:transparent;color:var(--mut);font-family:var(--mono);font-size:11px;font-weight:600;padding:3px 7px;cursor:pointer;transition:.15s;line-height:1.4}
+.fontctl button:hover:not(:disabled){background:var(--panel-3);color:var(--ink)}
+.fontctl button:disabled{opacity:.4;cursor:default}
+.fontctl .fs{min-width:26px;color:var(--dim);border-left:1px solid var(--line-soft);border-right:1px solid var(--line-soft)}
+.fmtbtn{display:inline-flex;align-items:center;gap:5px;flex:none}
 .codetools{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line-soft);background:var(--bg-deep);border-radius:9px 9px 0 0}
 .codetools .fname{font-family:var(--mono);font-size:11.5px;color:var(--mut)}
 .codetools .spacer{margin-left:auto}

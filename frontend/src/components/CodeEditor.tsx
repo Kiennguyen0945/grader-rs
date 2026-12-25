@@ -1,4 +1,7 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
+import { CodeMirrorEditor, EditorToolbarControls, useFormatter } from './CodeMirrorEditor';
+import { langFromFilename } from '../lib/format';
+import { useToast } from './Toasts';
 
 export interface CodeEditorProps {
   id?: string;
@@ -25,23 +28,17 @@ export function CodeEditor({
   onInsertTemplate,
   insertLabel = 'Insert example',
 }: CodeEditorProps) {
-  const gutterRef = useRef<HTMLDivElement | null>(null);
+  const { push } = useToast();
   const lines = Math.max(1, value.split('\n').length);
-  const indent = filename.endsWith('.py') ? '    ' : '  ';
-
-  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const el = e.currentTarget;
-      const start = el.selectionStart;
-      const end = el.selectionEnd;
-      const next = `${value.slice(0, start)}${indent}${value.slice(end)}`;
-      onChange(next);
-      requestAnimationFrame(() => {
-        el.selectionStart = el.selectionEnd = start + indent.length;
-      });
-    }
-  }
+  const lang = langFromFilename(filename);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const { formatting, format } = useFormatter(
+    () => valueRef.current,
+    onChange,
+    lang,
+    (msg) => push(msg, 'err'),
+  );
 
   return (
     <div className="codeeditor">
@@ -55,6 +52,7 @@ export function CodeEditor({
         <span className="mono dim small">
           {value.length} chars · {lines} {lines === 1 ? 'line' : 'lines'}
         </span>
+        <EditorToolbarControls onFormat={format} formatting={formatting} />
         {onInsertTemplate && (
           <button type="button" className="btn btn-sec btn-sm" onClick={onInsertTemplate}>
             {insertLabel}
@@ -70,24 +68,13 @@ export function CodeEditor({
         </button>
       </div>
       <div className="codebox" style={{ height: `${height}px` }}>
-        <div className="gutter" ref={gutterRef}>
-          {Array.from({ length: lines }, (_, i) => (
-            <React.Fragment key={i}>
-              {i + 1}
-              <br />
-            </React.Fragment>
-          ))}
-        </div>
-        <textarea
+        <CodeMirrorEditor
           id={id}
-          spellCheck={false}
           value={value}
+          onChange={onChange}
+          lang={lang}
           placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onScroll={(e) => {
-            if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
-          }}
+          onFormatShortcut={format}
         />
       </div>
     </div>
