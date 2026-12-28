@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -30,12 +31,16 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.example.demo.user.User;
+import com.example.demo.user.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class RefreshTokenServiceTest {
 
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
+
+    @Mock
+    private UserRepository userRepository;
 
     @InjectMocks
     private RefreshTokenService refreshTokenService;
@@ -52,10 +57,12 @@ class RefreshTokenServiceTest {
 
     @Test
     void createRefreshToken_savesHashedTokenAndReturnsRawUrlSafeToken() throws Exception {
+        Long userId = 1L;
         User user = sampleUser();
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         Instant before = Instant.now();
 
-        String rawToken = refreshTokenService.createRefreshToken(user);
+        String rawToken = refreshTokenService.createRefreshToken(userId);
 
         Instant after = Instant.now();
 
@@ -80,12 +87,23 @@ class RefreshTokenServiceTest {
 
     @Test
     void createRefreshToken_generatesUniqueTokens() {
+        Long userId = 1L;
         User user = sampleUser();
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
-        String first = refreshTokenService.createRefreshToken(user);
-        String second = refreshTokenService.createRefreshToken(user);
+        String first = refreshTokenService.createRefreshToken(userId);
+        String second = refreshTokenService.createRefreshToken(userId);
 
         assertNotEquals(first, second);
+    }
+
+    @Test
+    void createRefreshToken_whenUserNotFound_throwsIllegalArgumentException() {
+        Long userId = 999L;
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> refreshTokenService.createRefreshToken(userId));
+        verifyNoInteractions(refreshTokenRepository);
     }
 
     @ParameterizedTest

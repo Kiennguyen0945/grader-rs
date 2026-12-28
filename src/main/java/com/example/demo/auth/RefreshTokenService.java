@@ -14,17 +14,24 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 import com.example.demo.user.User;
+import com.example.demo.user.UserRepository;
 
 @Service
 public class RefreshTokenService {
   private final SecureRandom secureRandom = new SecureRandom();
   private final RefreshTokenRepository refreshTokenRepository;
+  private final UserRepository userRepository;
 
-  public RefreshTokenService(RefreshTokenRepository refreshTokenRepository) {
+  public RefreshTokenService(RefreshTokenRepository refreshTokenRepository, UserRepository userRepository) {
     this.refreshTokenRepository = refreshTokenRepository;
+    this.userRepository = userRepository;
   }
 
-  public String createRefreshToken(User user) {
+  public String createRefreshToken(Long userId) {
+    User user = userRepository.findById(userId)
+        .orElseThrow(() -> new IllegalArgumentException(
+            "User not found: " + userId));
+
     byte[] bytes = new byte[32];
     secureRandom.nextBytes(bytes);
     // UrlEncoder -> without it the token may contain special characters which may
