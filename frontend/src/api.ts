@@ -1,21 +1,21 @@
 export const API_BASE = '/api';
 
+// Keep the short-lived access token in memory only (not localStorage).
+// The long-lived refresh token lives in an HttpOnly cookie scoped to /api/auth.
+let accessToken: string | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
+
+// Clean up any legacy token left over from before the refresh-token migration.
+try {
+  localStorage.removeItem('lamplight-token');
+} catch {}
+
 export function getToken(): string | null {
-  try {
-    return localStorage.getItem('lamplight-token');
-  } catch {
-    return null;
-  }
+  return accessToken;
 }
 
 export function setToken(token: string | null) {
-  try {
-    if (token) {
-      localStorage.setItem('lamplight-token', token);
-    } else {
-      localStorage.removeItem('lamplight-token');
-    }
-  } catch {}
+  accessToken = token;
 }
 
 /** JWT `exp` in ms, or null when the token is opaque/malformed (demo builds). */
@@ -48,22 +48,60 @@ function endSession(message: string): never {
   throw new Error(message);
 }
 
+function isAuthPath(path: string): boolean {
+  return path === '/auth/login' || path === '/auth/refresh' || path === '/auth/logout';
+}
+
+/**
+ * Requests a new access token using the HttpOnly `refresh_token` cookie.
+ * Concurrent callers share a single in-flight request to avoid duplicate refreshes.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || typeof data.accessToken !== 'string' || !data.accessToken) {
+        return null;
+      }
+      setToken(data.accessToken);
+      return data.accessToken;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
   body?: any;
 }
 
 export async function apiRequest<T = any>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const authCall = isAuthPath(path);
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
 
-  const token = getToken();
-  // The backend answers 401 for expired tokens, but stopping here avoids a pointless
-  // round-trip and makes the redirect to the login screen instant.
-  if (token && isExpired(token)) {
-    endSession('Your session expired. Please sign in again.');
+  let token = getToken();
+  // Avoid sending an already-expired access token; try refreshing first.
+  if (!authCall && token && isExpired(token)) {
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) {
+      endSession('Your session expired. Please sign in again.');
+    }
+    token = refreshed;
   }
-  if (token) {
+  if (!authCall && token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
@@ -73,20 +111,31 @@ export async function apiRequest<T = any>(path: string, options: ApiRequestOptio
     body = JSON.stringify(body);
   }
 
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers,
-      body,
-    });
-  } catch {
-    // Browser-level failure: the dev server / backend is down, DNS failed, offline, etc.
-    // Without this the login form shows the opaque "NetworkError when attempting to fetch".
-    throw new Error(`Cannot reach the API at ${API_BASE} — is the backend running?`);
+  const doFetch = async (activeHeaders: Record<string, string>): Promise<Response> => {
+    try {
+      return await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers: activeHeaders,
+        body,
+        credentials: options.credentials ?? (authCall ? 'include' : undefined),
+      });
+    } catch {
+      // Browser-level failure: the dev server / backend is down, DNS failed, offline, etc.
+      // Without this the login form shows the opaque "NetworkError when attempting to fetch".
+      throw new Error(`Cannot reach the API at ${API_BASE} — is the backend running?`);
+    }
+  };
+
+  let res = await doFetch(headers);
+
+  if (res.status === 401 && !authCall) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      res = await doFetch({ ...headers, Authorization: `Bearer ${refreshed}` });
+    }
   }
 
-  if (res.status === 401) {
+  if (res.status === 401 && !authCall) {
     endSession('Session expired. Please sign in again.');
   }
 
@@ -117,19 +166,33 @@ function parseDownloadFilename(disposition: string | null, fallback: string): st
 
 export async function downloadCsv(path: string, fallbackFilename: string): Promise<string> {
   const headers: Record<string, string> = {};
-  const token = getToken();
+  let token = getToken();
   if (token && isExpired(token)) {
-    endSession('Your session expired. Please sign in again.');
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) {
+      endSession('Your session expired. Please sign in again.');
+    }
+    token = refreshed;
   }
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}${path}`, { headers });
-  } catch {
-    throw new Error(`Cannot reach the API at ${API_BASE} — is the backend running?`);
+  const doFetch = async (activeHeaders: Record<string, string>): Promise<Response> => {
+    try {
+      return await fetch(`${API_BASE}${path}`, { headers: activeHeaders });
+    } catch {
+      throw new Error(`Cannot reach the API at ${API_BASE} — is the backend running?`);
+    }
+  };
+
+  let res = await doFetch(headers);
+
+  if (res.status === 401) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      res = await doFetch({ ...headers, Authorization: `Bearer ${refreshed}` });
+    }
   }
 
   if (res.status === 401) {

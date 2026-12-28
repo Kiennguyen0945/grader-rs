@@ -42,7 +42,7 @@ function sectionFor(name: Route['name'], isAdmin: boolean): ShellSection {
 }
 
 function Root() {
-  const { session, logout } = useAuth();
+  const { session, initializing, logout } = useAuth();
   const route = useRoute();
   const signedIn = Boolean(session);
   const isAdmin = session?.roles?.includes('ROLE_ADMIN') ?? false;
@@ -83,6 +83,7 @@ function Root() {
     }
   }, [signedIn, isAdmin, isLecturer, route, home]);
 
+  if (initializing) return null;
   if (!signedIn) return <LoginView />;
 
   return (

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiRequest, getToken, isTokenExpired, setToken } from '../api';
+import { apiRequest, refreshAccessToken, setToken } from '../api';
 import { isDemo } from '../dev/demo';
 import type { LoginResponse } from '../types';
 
@@ -12,6 +12,7 @@ export interface Session {
 
 interface AuthCtx {
   session: Session | null;
+  initializing: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
 }
@@ -33,29 +34,27 @@ function decodeToken(token: string): { userId: number | null; roles: string[] } 
   }
 }
 
-function readSession(): Session | null {
-  const token = getToken();
-  if (!token) return null;
-  // A stale token from a previous visit must not render a signed-in shell that 401s/403s.
-  if (isTokenExpired(token)) {
-    setToken(null);
+function buildSessionFromToken(token: string, fallbackUsername?: string): Session {
+  let username = fallbackUsername ?? '';
+  if (!username) {
     try {
-      localStorage.removeItem(USERNAME_KEY);
+      username = localStorage.getItem(USERNAME_KEY) ?? '';
     } catch {}
-    return null;
   }
-  let username = '';
-  try {
-    username = localStorage.getItem(USERNAME_KEY) ?? '';
-  } catch {}
   const { userId, roles } = decodeToken(token);
   return { token, userId, username: username || 'student', roles };
 }
 
-const Ctx = createContext<AuthCtx>({ session: null, login: async () => {}, logout: () => {} });
+const Ctx = createContext<AuthCtx>({
+  session: null,
+  initializing: false,
+  login: async () => {},
+  logout: () => {},
+});
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(() => readSession());
+  const [session, setSession] = useState<Session | null>(null);
+  const [initializing, setInitializing] = useState<boolean>(() => !isDemo());
 
   useEffect(() => {
     const onUnauthorized = () => {
@@ -66,6 +65,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('auth:unauthorized', onUnauthorized);
     return () => window.removeEventListener('auth:unauthorized', onUnauthorized);
+  }, []);
+
+  // Restore session on page reload using the HttpOnly refresh_token cookie.
+  useEffect(() => {
+    if (isDemo()) return;
+
+    let cancelled = false;
+    (async () => {
+      const token = await refreshAccessToken();
+      if (cancelled) return;
+      if (token) {
+        setSession(buildSessionFromToken(token));
+      } else {
+        setToken(null);
+      }
+      setInitializing(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
@@ -88,11 +108,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(USERNAME_KEY, username);
     } catch {}
-    const { userId, roles } = decodeToken(res.accessToken);
-    setSession({ token: res.accessToken, userId, username, roles });
+    setSession(buildSessionFromToken(res.accessToken, username));
   }, []);
 
   const logout = useCallback(() => {
+    if (!isDemo()) {
+      apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
+    }
     setToken(null);
     try {
       localStorage.removeItem(USERNAME_KEY);
@@ -103,7 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  return <Ctx.Provider value={{ session, login, logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ session, initializing, login, logout }}>{children}</Ctx.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);
