@@ -59,11 +59,11 @@ public class AdminService {
         long lockedUsers = userRepository.countByStatus(User.Status.LOCKED);
         long totalCourses = courseRepository.count();
         long totalAssignments = assignmentRepository.count();
-        long totalSubmissions = submissionRepository.count();
+        long totalSubmissions = submissionRepository.countByIsTestRunFalse();
 
-        long queuedSubmissions = submissionRepository.countByStatus(Submission.Status.QUEUED);
-        long runningSubmissions = submissionRepository.countByStatus(Submission.Status.RUNNING);
-        long systemErrorSubmissions = submissionRepository.countByStatus(Submission.Status.SYSTEM_ERROR);
+        long queuedSubmissions = submissionRepository.countByStatusAndIsTestRunFalse(Submission.Status.QUEUED);
+        long runningSubmissions = submissionRepository.countByStatusAndIsTestRunFalse(Submission.Status.RUNNING);
+        long systemErrorSubmissions = submissionRepository.countByStatusAndIsTestRunFalse(Submission.Status.SYSTEM_ERROR);
 
         List<Submission> activeQueueSubs = submissionRepository.findByStatusInWithDetails(
                 List.of(Submission.Status.QUEUED, Submission.Status.RUNNING),

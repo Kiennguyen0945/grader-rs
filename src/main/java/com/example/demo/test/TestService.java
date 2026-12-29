@@ -124,7 +124,7 @@ public class TestService {
     }
 
     private void lockIfHasSubmissions(Long assignmentId, String message) {
-        if (submissionRepository.countByAssignmentId(assignmentId) > 0) {
+        if (submissionRepository.countByAssignmentIdAndIsTestRunFalse(assignmentId) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, message);
         }
     }

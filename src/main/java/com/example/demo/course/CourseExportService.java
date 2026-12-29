@@ -80,7 +80,7 @@ public class CourseExportService {
 
         List<Submission> submissions = assignmentIds.isEmpty()
                 ? List.of()
-                : submissionRepository.findByAssignmentIdIn(assignmentIds);
+                : submissionRepository.findByAssignmentIdInAndIsTestRunFalse(assignmentIds);
         Map<Long, GradingRun> primaryRunBySubId = loadPrimaryRunsBySubmissionId(submissions);
         Map<Long, Long> passedTestsByRunId = loadPassedTestsByRunId(primaryRunBySubId.values().stream().toList());
         Map<Long, List<Submission>> subsByStudent = groupSubmissionsByStudent(submissions);
@@ -145,7 +145,7 @@ public class CourseExportService {
         List<User> students = findEnrolledStudents(course.getId());
         long totalTests = testRepository.countByAssignmentId(assignmentId);
 
-        List<Submission> submissions = submissionRepository.findByAssignmentIdIn(List.of(assignmentId));
+        List<Submission> submissions = submissionRepository.findByAssignmentIdInAndIsTestRunFalse(List.of(assignmentId));
         Map<Long, GradingRun> primaryRunBySubId = loadPrimaryRunsBySubmissionId(submissions);
         Map<Long, Long> passedTestsByRunId = loadPassedTestsByRunId(primaryRunBySubId.values().stream().toList());
         Map<Long, List<Submission>> subsByStudent = groupSubmissionsByStudent(submissions);

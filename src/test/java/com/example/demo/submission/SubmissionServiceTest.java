@@ -232,4 +232,42 @@ class SubmissionServiceTest {
         );
         assertFalse(normal.isTestRun());
     }
+
+    @Test
+    void getTestRunsByAssignmentIdReturnsOnlyTestRuns() {
+        Submission testRun = new Submission(
+            draftAssignment, lecturer, "class Main {}", Submission.Status.ACCEPTED,
+            Assignment.ProgrammingLanguage.JAVA, 100.0, 1, true
+        );
+        ReflectionTestUtils.setField(testRun, "id", 701L);
+        when(assignmentRepository.existsById(100L)).thenReturn(true);
+        when(submissionRepository.findByAssignmentIdAndIsTestRunTrueOrderByIdDesc(100L))
+            .thenReturn(List.of(testRun));
+        when(gradingRunRepository.findBySubmission_Assignment_Id(100L)).thenReturn(List.of());
+
+        List<SubmissionService.SubmissionResponseDto> results = submissionService.getTestRunsByAssignmentId(100L);
+
+        assertEquals(1, results.size());
+        assertTrue(results.get(0).isTestRun());
+        assertEquals(701L, results.get(0).submissionId());
+    }
+
+    @Test
+    void getSubmissionsByAssignmentIdExcludesTestRuns() {
+        Submission normal = new Submission(
+            draftAssignment, student, "class Main {}", Submission.Status.ACCEPTED,
+            Assignment.ProgrammingLanguage.JAVA, 100.0, 1, false
+        );
+        ReflectionTestUtils.setField(normal, "id", 801L);
+        when(submissionRepository.findByAssignmentIdAndIsTestRunFalseOrderByIdDesc(100L))
+            .thenReturn(List.of(normal));
+        when(gradingRunRepository.findBySubmission_Assignment_Id(100L)).thenReturn(List.of());
+
+        List<SubmissionService.SubmissionResponseDto> results =
+            submissionService.getSubmissionsByAssignmentId(100L, 10L, true);
+
+        assertEquals(1, results.size());
+        assertFalse(results.get(0).isTestRun());
+        assertEquals(801L, results.get(0).submissionId());
+    }
 }

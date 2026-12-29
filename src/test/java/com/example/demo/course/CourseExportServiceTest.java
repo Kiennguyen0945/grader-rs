@@ -87,7 +87,7 @@ class CourseExportServiceTest {
         Submission a1 = createSubmission(101L, lab1, alice, Submission.Status.ACCEPTED, 10.0, 1);
         GradingRun rA1 = createRun(1001L, a1, t1);
 
-        when(submissionRepository.findByAssignmentIdIn(List.of(10L, 11L))).thenReturn(List.of(a1));
+        when(submissionRepository.findByAssignmentIdInAndIsTestRunFalse(List.of(10L, 11L))).thenReturn(List.of(a1));
         when(gradingRunRepository.findBySubmission_IdIn(List.of(101L))).thenReturn(List.of(rA1));
         when(submissionTestRepository.countPassedByGradingRunIds(List.of(1001L))).thenReturn(List.<Object[]>of(
                 new Object[] { 1001L, 5L }
@@ -127,7 +127,7 @@ class CourseExportServiceTest {
         GradingRun r1 = createRun(1001L, a1, t1);
         GradingRun r2 = createRun(1002L, a2, t1.plusMinutes(5));
 
-        when(submissionRepository.findByAssignmentIdIn(List.of(10L))).thenReturn(List.of(a1, a2));
+        when(submissionRepository.findByAssignmentIdInAndIsTestRunFalse(List.of(10L))).thenReturn(List.of(a1, a2));
         when(gradingRunRepository.findBySubmission_IdIn(anyList())).thenReturn(List.of(r1, r2));
         when(submissionTestRepository.countPassedByGradingRunIds(anyList())).thenReturn(List.<Object[]>of(
                 new Object[] { 1001L, 2L },

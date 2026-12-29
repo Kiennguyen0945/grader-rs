@@ -104,7 +104,7 @@ class CourseLeaderboardServiceTest {
         Submission c2 = createSubmission(302L, lab2, charlie, Submission.Status.WRONG_ANSWER, 5.0, 1);
         Submission c3 = createSubmission(303L, lab2, charlie, Submission.Status.WRONG_ANSWER, 8.0, 2);
 
-        when(submissionRepository.findByAssignmentIdIn(List.of(10L, 11L)))
+        when(submissionRepository.findByAssignmentIdInAndIsTestRunFalse(List.of(10L, 11L)))
                 .thenReturn(List.of(a1, a2, b1, b2, c1, c2, c3));
 
         GradingRun rA1 = createRun(1001L, a1, t1);
@@ -178,7 +178,7 @@ class CourseLeaderboardServiceTest {
         Submission a1 = createSubmission(101L, lab1, alice, Submission.Status.ACCEPTED, 10.0, 1);
         GradingRun rA1 = createRun(1001L, a1, t1);
 
-        when(submissionRepository.findByAssignmentIdIn(List.of(10L))).thenReturn(List.of(a1));
+        when(submissionRepository.findByAssignmentIdInAndIsTestRunFalse(List.of(10L))).thenReturn(List.of(a1));
         when(gradingRunRepository.findBySubmission_IdIn(List.of(101L))).thenReturn(List.of(rA1));
         when(submissionTestRepository.countPassedByGradingRunIds(List.of(1001L))).thenReturn(List.<Object[]>of(
                 new Object[] { 1001L, 5L }

@@ -112,7 +112,7 @@ public class CourseLeaderboardService {
         List<Long> assignmentIds = assignments.stream().map(Assignment::getId).toList();
         long totalTests = sumTotalTests(assignmentIds);
 
-        List<Submission> submissions = submissionRepository.findByAssignmentIdIn(assignmentIds);
+        List<Submission> submissions = submissionRepository.findByAssignmentIdInAndIsTestRunFalse(assignmentIds);
         Map<Long, GradingRun> primaryRunBySubmissionId = loadPrimaryRunsBySubmissionId(submissions);
         Map<Long, Long> passedTestsByRunId = loadPassedTestsByRunId(primaryRunBySubmissionId.values().stream().toList());
 

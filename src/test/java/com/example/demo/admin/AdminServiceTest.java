@@ -54,10 +54,10 @@ class AdminServiceTest {
         when(userRepository.countByStatus(User.Status.LOCKED)).thenReturn(2L);
         when(courseRepository.count()).thenReturn(3L);
         when(assignmentRepository.count()).thenReturn(9L);
-        when(submissionRepository.count()).thenReturn(140L);
-        when(submissionRepository.countByStatus(Submission.Status.QUEUED)).thenReturn(1L);
-        when(submissionRepository.countByStatus(Submission.Status.RUNNING)).thenReturn(2L);
-        when(submissionRepository.countByStatus(Submission.Status.SYSTEM_ERROR)).thenReturn(4L);
+        when(submissionRepository.countByIsTestRunFalse()).thenReturn(140L);
+        when(submissionRepository.countByStatusAndIsTestRunFalse(Submission.Status.QUEUED)).thenReturn(1L);
+        when(submissionRepository.countByStatusAndIsTestRunFalse(Submission.Status.RUNNING)).thenReturn(2L);
+        when(submissionRepository.countByStatusAndIsTestRunFalse(Submission.Status.SYSTEM_ERROR)).thenReturn(4L);
 
         Course course = new Course("CS201", "Data Structures", "");
         ReflectionTestUtils.setField(course, "id", 1L);

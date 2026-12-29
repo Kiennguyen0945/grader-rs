@@ -134,7 +134,7 @@ public class AssignmentService {
         return AssignmentResponseDto.fromEntity(
                 assignment,
                 (int) testRepository.countByAssignmentId(assignment.getId()),
-                submissionRepository.countByAssignmentId(assignment.getId()));
+                submissionRepository.countByAssignmentIdAndIsTestRunFalse(assignment.getId()));
     }
 
     public AssignmentDetailResponseDto fetchAssignmentWorkspaceDetail(Long id, Long userId, boolean isLecturer) {

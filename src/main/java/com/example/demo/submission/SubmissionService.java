@@ -185,9 +185,21 @@ public class SubmissionService {
         boolean isLecturer
     ) {
         List<Submission> submissions = isLecturer
-            ? submissionRepository.findByAssignmentIdOrderByIdDesc(assignmentId)
-            : submissionRepository.findByAssignmentIdAndUserId(assignmentId, userId);
+            ? submissionRepository.findByAssignmentIdAndIsTestRunFalseOrderByIdDesc(assignmentId)
+            : submissionRepository.findByAssignmentIdAndUserIdAndIsTestRunFalse(assignmentId, userId);
 
+        return toSubmissionResponseDtos(assignmentId, submissions);
+    }
+
+    public List<SubmissionResponseDto> getTestRunsByAssignmentId(Long assignmentId) {
+        if (!assignmentRepository.existsById(assignmentId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment Not Found.");
+        }
+        List<Submission> testRuns = submissionRepository.findByAssignmentIdAndIsTestRunTrueOrderByIdDesc(assignmentId);
+        return toSubmissionResponseDtos(assignmentId, testRuns);
+    }
+
+    private List<SubmissionResponseDto> toSubmissionResponseDtos(Long assignmentId, List<Submission> submissions) {
         // Submission has no timestamp of its own; the first grading run created for it
         // marks when the code was received.
         Map<Long, LocalDateTime> submittedAt = new HashMap<>();

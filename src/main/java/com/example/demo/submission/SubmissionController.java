@@ -68,6 +68,20 @@ public class SubmissionController {
         );
     }
 
+    @GetMapping("/assignments/{assignmentId}/test-runs")
+    public List<SubmissionService.SubmissionResponseDto> getTestRuns(
+            @PathVariable Long assignmentId,
+            @AuthenticationPrincipal CustomUserPrincipal principal
+    ) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required.");
+        }
+        if (!principal.hasRole(User.Role.LECTURER) && !principal.hasRole(User.Role.ADMIN)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only lecturers or admins can view test runs.");
+        }
+        return submissionService.getTestRunsByAssignmentId(assignmentId);
+    }
+
     @GetMapping("/assignments/{assignmentId}/submissions")
     public List<SubmissionService.SubmissionResponseDto> getSubmissions(
             @PathVariable Long assignmentId,
