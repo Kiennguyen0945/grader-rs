@@ -65,6 +65,26 @@ public class SubmissionService {
             String sourceCode,
             Assignment.ProgrammingLanguage programmingLanguage
     ) {
+        return createSubmissionInternal(assignmentId, userId, sourceCode, programmingLanguage, false);
+    }
+
+    @Transactional
+    public SubmissionResponseDto createTestRunByAssignmentIdAndUserId(
+            Long assignmentId,
+            Long userId,
+            String sourceCode,
+            Assignment.ProgrammingLanguage programmingLanguage
+    ) {
+        return createSubmissionInternal(assignmentId, userId, sourceCode, programmingLanguage, true);
+    }
+
+    private SubmissionResponseDto createSubmissionInternal(
+            Long assignmentId,
+            Long userId,
+            String sourceCode,
+            Assignment.ProgrammingLanguage programmingLanguage,
+            boolean isTestRun
+    ) {
         Assignment assignment = assignmentRepository.findById(assignmentId)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
@@ -77,7 +97,14 @@ public class SubmissionService {
                 "User Not Found."
             ));
 
-        if (user.getRole() == User.Role.STUDENT) {
+        if (isTestRun) {
+            if (user.getRole() != User.Role.LECTURER && user.getRole() != User.Role.ADMIN) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only lecturers or admins can run test submissions.");
+            }
+            if (testRepository.countByAssignmentId(assignmentId) == 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Assignment has no test cases.");
+            }
+        } else if (user.getRole() == User.Role.STUDENT) {
             boolean isEnrolled = courseUserRepository.existsByCourseIdAndUserId(assignment.getCourse().getId(), userId);
             if (!isEnrolled) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not enrolled in this course.");
@@ -117,15 +144,18 @@ public class SubmissionService {
             );
         }
 
-        long previousAttempts =
-            submissionRepository.countByAssignmentIdAndUserId(assignmentId, userId);
+        long previousAttempts = isTestRun
+            ? submissionRepository.countByAssignmentIdAndUserIdAndIsTestRunTrue(assignmentId, userId)
+            : submissionRepository.countByAssignmentIdAndUserIdAndIsTestRunFalse(assignmentId, userId);
 
-        int maxLimit = assignment.getSubmissionLimit() != null ? assignment.getSubmissionLimit() : 3;
-        if (previousAttempts >= maxLimit) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Submission attempt limit of " + maxLimit + " exceeded."
-            );
+        if (!isTestRun && user.getRole() == User.Role.STUDENT) {
+            int maxLimit = assignment.getSubmissionLimit() != null ? assignment.getSubmissionLimit() : 3;
+            if (previousAttempts >= maxLimit) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Submission attempt limit of " + maxLimit + " exceeded."
+                );
+            }
         }
 
         int attemptNumber = (int) previousAttempts + 1;
@@ -137,7 +167,8 @@ public class SubmissionService {
             Submission.Status.QUEUED,
             programmingLanguage,
             null,
-            attemptNumber
+            attemptNumber,
+            isTestRun
         );
         Submission savedSubmission = submissionRepository.save(submission);
         GradingRun gradingRun = new GradingRun(savedSubmission, null, null);
@@ -180,7 +211,7 @@ public class SubmissionService {
         Submission submission = submissionRepository.findById(submissionId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission Not Found."));
 
-        if (!isLecturer && userId != null && !submission.getUser().getId().equals(userId)) {
+        if (!isLecturer && (submission.isTestRun() || (userId != null && !submission.getUser().getId().equals(userId)))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to submission.");
         }
 
@@ -223,6 +254,7 @@ public class SubmissionService {
             submission.getStatus(),
             submission.getGrade(),
             submission.getAttemptNumber(),
+            submission.isTestRun(),
             submittedAt,
             passedTests,
             totalTests,
@@ -271,6 +303,7 @@ public class SubmissionService {
         Submission.Status status,
         Double grade,
         Integer attemptNumber,
+        boolean isTestRun,
         LocalDateTime submittedAt,
         int passedTests,
         int totalTests,
@@ -292,6 +325,7 @@ public class SubmissionService {
         Submission.Status status,
         Double grade,
         Integer attemptNumber,
+        boolean isTestRun,
         LocalDateTime submittedAt
     ) {
         public static SubmissionResponseDto fromEntity(Submission submission, LocalDateTime submittedAt) {
@@ -305,6 +339,7 @@ public class SubmissionService {
                 submission.getStatus(),
                 submission.getGrade(),
                 submission.getAttemptNumber(),
+                submission.isTestRun(),
                 submittedAt
             );
         }

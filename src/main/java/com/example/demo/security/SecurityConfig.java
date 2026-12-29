@@ -66,6 +66,8 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.DELETE, "/api/assignments/**").hasAnyRole("ADMIN", "LECTURER")
                     // Test cases carry hidden grading inputs, so even reads are lecturer-only.
                     .requestMatchers("/api/assignments/*/tests/**").hasAnyRole("ADMIN", "LECTURER")
+                    // Teacher dry-run submissions against draft/published test cases.
+                    .requestMatchers("/api/assignments/*/test-runs/**").hasAnyRole("ADMIN", "LECTURER")
                     .anyRequest().authenticated())
             .addFilterBefore(
                     jwtAuthenticationFilter,

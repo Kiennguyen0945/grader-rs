@@ -8,6 +8,8 @@ import java.util.List;
 
 public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     long countByAssignmentIdAndUserId(Long assignmentId, Long userId);
+    long countByAssignmentIdAndUserIdAndIsTestRunFalse(Long assignmentId, Long userId);
+    long countByAssignmentIdAndUserIdAndIsTestRunTrue(Long assignmentId, Long userId);
     long countByAssignmentId(Long assignmentId);
     long countByStatus(Submission.Status status);
     List<Submission> findByAssignmentIdAndUserId(Long assignmentId, Long userId);

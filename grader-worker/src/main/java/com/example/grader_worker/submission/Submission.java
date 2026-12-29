@@ -61,18 +61,26 @@ public class Submission {
     @Column(nullable = false)
     private Integer attemptNumber = 1;
 
+    @Column(name = "is_test_run", nullable = false)
+    private boolean isTestRun = false;
+
     // Default constructor (required by JPA)
     protected Submission() {
     }
 
     // Business constructor (excluding auto-generated id)
     public Submission(Assignment assignment, String sourceCode, Status status, ProgrammingLanguage programmingLanguage, Double grade, Integer attemptNumber) {
+        this(assignment, sourceCode, status, programmingLanguage, grade, attemptNumber, false);
+    }
+
+    public Submission(Assignment assignment, String sourceCode, Status status, ProgrammingLanguage programmingLanguage, Double grade, Integer attemptNumber, boolean isTestRun) {
         this.assignment = assignment;
         this.sourceCode = sourceCode;
         this.status = status != null ? status : Status.QUEUED;
         this.programmingLanguage = programmingLanguage;
         this.grade = grade;
         this.attemptNumber = attemptNumber != null ? attemptNumber : 1;
+        this.isTestRun = isTestRun;
     }
 
     // Getters and Setters
@@ -127,5 +135,13 @@ public class Submission {
 
     public void setAttemptNumber(Integer attemptNumber) {
         this.attemptNumber = attemptNumber;
+    }
+
+    public boolean isTestRun() {
+        return isTestRun;
+    }
+
+    public void setTestRun(boolean testRun) {
+        isTestRun = testRun;
     }
 }
