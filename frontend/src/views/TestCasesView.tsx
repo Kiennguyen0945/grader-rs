@@ -240,6 +240,12 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
         </button>
         <button
           className="btn btn-ghost btn-sm"
+          onClick={() => navigate(`/teach/assignments/${assignment.id}/test-runs`)}
+        >
+          Test preview
+        </button>
+        <button
+          className="btn btn-ghost btn-sm"
           onClick={() => navigate(`/teach/assignments/${assignment.id}/submissions`)}
         >
           Submissions

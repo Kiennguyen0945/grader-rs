@@ -419,6 +419,12 @@ export function AssignmentEditorView(props: Props) {
             </button>
             <button
               className="btn btn-sec btn-sm"
+              onClick={() => navigate(`/teach/assignments/${assignmentId}/test-runs`)}
+            >
+              Test preview
+            </button>
+            <button
+              className="btn btn-sec btn-sm"
               onClick={() => navigate(`/teach/assignments/${assignmentId}/submissions`)}
             >
               Submissions

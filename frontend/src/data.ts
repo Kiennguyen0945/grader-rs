@@ -200,6 +200,23 @@ export const data = {
     return apiRequest<SubmissionSummary[]>(`/assignments/${assignmentId}/submissions`);
   },
 
+  async testRuns(assignmentId: number): Promise<SubmissionSummary[]> {
+    if (isDemo()) return [];
+    return apiRequest<SubmissionSummary[]>(`/assignments/${assignmentId}/test-runs`);
+  },
+
+  async createTestRun(
+    assignmentId: number,
+    sourceCode: string,
+    programmingLanguage: string,
+  ): Promise<SubmissionSummary> {
+    if (isDemo()) throw new Error('Test run preview requires the live backend.');
+    return apiRequest<SubmissionSummary>(`/assignments/${assignmentId}/test-runs`, {
+      method: 'POST',
+      body: { sourceCode, programmingLanguage },
+    });
+  },
+
   async members(courseId: number): Promise<CourseMember[]> {
     if (isDemo()) return demo.demoMembers;
     return apiRequest<CourseMember[]>(`/courses/${courseId}/members`);

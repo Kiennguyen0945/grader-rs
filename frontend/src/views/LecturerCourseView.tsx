@@ -417,6 +417,12 @@ export function LecturerCourseView({ courseId }: { courseId: number }) {
                           </button>
                           <button
                             className="btn btn-ghost btn-sm"
+                            onClick={() => navigate(`/teach/assignments/${a.id}/test-runs`)}
+                          >
+                            Preview
+                          </button>
+                          <button
+                            className="btn btn-ghost btn-sm"
                             onClick={() => navigate(`/teach/assignments/${a.id}/submissions`)}
                           >
                             Submissions

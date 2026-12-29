@@ -121,6 +121,7 @@ export interface SubmissionSummary {
   status: SubmissionStatus;
   grade?: number | null;
   attemptNumber: number;
+  isTestRun?: boolean;
   /** earliest grading run for this submission (backend derives it) */
   submittedAt?: string | null;
 }

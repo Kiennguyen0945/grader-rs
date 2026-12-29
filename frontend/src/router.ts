@@ -13,6 +13,7 @@ export type Route =
   | { name: 'teach-assignment-new'; courseId: number }
   | { name: 'teach-assignment'; assignmentId: number }
   | { name: 'teach-tests'; assignmentId: number }
+  | { name: 'teach-test-runs'; assignmentId: number }
   | { name: 'teach-queue'; assignmentId: number }
   | { name: 'teach-review'; submissionId: number }
   /* admin routes */
@@ -57,6 +58,7 @@ export function parseRoute(hash: string): Route {
       if (Number.isFinite(id)) {
         if (parts[3] === 'edit') return { name: 'teach-assignment', assignmentId: id };
         if (parts[3] === 'tests') return { name: 'teach-tests', assignmentId: id };
+        if (parts[3] === 'test-runs') return { name: 'teach-test-runs', assignmentId: id };
         if (parts[3] === 'submissions') return { name: 'teach-queue', assignmentId: id };
       }
     }

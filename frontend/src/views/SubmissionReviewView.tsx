@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Avatar,
+  ChevronDown,
   ChevronRight,
   Clock,
   Empty,
@@ -37,7 +38,7 @@ export function SubmissionReviewView({ submissionId }: { submissionId: number })
       const d = await data.submission(submissionId);
       const [a, list] = await Promise.all([
         data.assignment(d.assignmentId),
-        data.assignmentSubmissions(d.assignmentId).catch(() => []),
+        (d.isTestRun ? data.testRuns(d.assignmentId) : data.assignmentSubmissions(d.assignmentId)).catch(() => []),
       ]);
       setDetail(d);
       setAssignment(a);
@@ -111,14 +112,22 @@ export function SubmissionReviewView({ submissionId }: { submissionId: number })
         <Avatar name={displayName(detail.username ?? 'student')} size={30} radius={9} />
         <span className="mono dim small">@{detail.username ?? detail.userId}</span>
         <SubPill status={detail.status} />
-        <span className="mono dim small">attempt #{detail.attemptNumber}</span>
+        <span className="mono dim small">
+          {detail.isTestRun ? `test run #${detail.attemptNumber}` : `attempt #${detail.attemptNumber}`}
+        </span>
         <span className="dim small">submitted {fmtAgo(detail.submittedAt)}</span>
         <span className="spacer" />
         <button
           className="btn btn-ghost btn-sm"
-          onClick={() => navigate(`/teach/assignments/${assignment.id}/submissions`)}
+          onClick={() =>
+            navigate(
+              detail.isTestRun
+                ? `/teach/assignments/${assignment.id}/test-runs`
+                : `/teach/assignments/${assignment.id}/submissions`,
+            )
+          }
         >
-          All submissions
+          {detail.isTestRun ? 'Back to test preview' : 'All submissions'}
         </button>
         <button
           className="btn btn-ghost btn-sm"
@@ -242,84 +251,83 @@ export function SubmissionReviewView({ submissionId }: { submissionId: number })
                   </tr>
                 </thead>
                 <tbody>
-                  {tests.map((t) => (
-                    <tr
-                      key={t.testId}
-                      className="clickable"
-                      onClick={() =>
-                        setExpanded((current) =>
-                          current.includes(t.testId)
-                            ? current.filter((id) => id !== t.testId)
-                            : [...current, t.testId],
-                        )
-                      }
-                    >
-                      <td className="mono dim">{t.displayOrder}</td>
-                      <td>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          <ChevronRight />
-                          {t.testName || `Test ${t.displayOrder}`}
-                        </span>
-                      </td>
-                      <td>
-                        <TestPill status={t.status} />
-                      </td>
-                      <td className="num mono dim small">
-                        {t.executionTimeMs === null || t.executionTimeMs === undefined
-                          ? '—'
-                          : `${t.executionTimeMs} ms`}
-                      </td>
-                      <td className="num mono dim small">
-                        {t.memoryUsedKib === null || t.memoryUsedKib === undefined
-                          ? '—'
-                          : `${Math.round(t.memoryUsedKib / 1024)} MB`}
-                      </td>
-                    </tr>
-                  ))}
+                  {tests.map((t) => {
+                    const isOpen = expanded.includes(t.testId);
+                    return (
+                      <Fragment key={t.testId}>
+                        <tr
+                          className="clickable"
+                          onClick={() =>
+                            setExpanded((current) =>
+                              current.includes(t.testId)
+                                ? current.filter((id) => id !== t.testId)
+                                : [...current, t.testId],
+                            )
+                          }
+                        >
+                          <td className="mono dim">{t.displayOrder}</td>
+                          <td>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                              {isOpen ? <ChevronDown /> : <ChevronRight />}
+                              {t.testName || `Test ${t.displayOrder}`}
+                            </span>
+                          </td>
+                          <td>
+                            <TestPill status={t.status} />
+                          </td>
+                          <td className="num mono dim small">
+                            {t.executionTimeMs === null || t.executionTimeMs === undefined
+                              ? '—'
+                              : `${t.executionTimeMs} ms`}
+                          </td>
+                          <td className="num mono dim small">
+                            {t.memoryUsedKib === null || t.memoryUsedKib === undefined
+                              ? '—'
+                              : `${Math.round(t.memoryUsedKib / 1024)} MB`}
+                          </td>
+                        </tr>
+                        {isOpen && (
+                          <tr>
+                            <td
+                              colSpan={5}
+                              style={{
+                                padding: '12px 16px',
+                                background: 'color-mix(in srgb, var(--panel-2) 60%, transparent)',
+                                borderBottom: '1px solid var(--line-soft)',
+                              }}
+                            >
+                              <div className="submitgrid">
+                                <div>
+                                  <div className="iolabel">Input</div>
+                                  <div className="io">{t.input || '(no input)'}</div>
+                                </div>
+                                <div>
+                                  <div className="iolabel">Expected</div>
+                                  <div className="io">{t.expectedOutput}</div>
+                                </div>
+                                <div>
+                                  <div className="iolabel">Actual</div>
+                                  <div className="io">{t.actualOutput ?? '—'}</div>
+                                </div>
+                              </div>
+                              {t.stderr && (
+                                <div style={{ marginTop: '10px' }}>
+                                  <div className="iolabel" style={{ color: 'var(--rte)' }}>Stderr</div>
+                                  <div className="io io-err">{t.stderr}</div>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             )}
           </div>
         </div>
       </div>
-
-      {expanded.length > 0 && (
-        <div className="card pad" style={{ marginTop: '18px' }}>
-          <h2 className="cardtitle" style={{ marginBottom: '12px' }}>
-            Test details
-          </h2>
-          {tests
-            .filter((t) => expanded.includes(t.testId))
-            .map((t) => (
-              <div key={t.testId} style={{ marginBottom: '16px' }}>
-                <div className="toolbar" style={{ marginBottom: '8px' }}>
-                  <b>{t.testName || `Test ${t.displayOrder}`}</b>
-                  <TestPill status={t.status} />
-                </div>
-                <div className="submitgrid">
-                  <div>
-                    <div className="iolabel">Input</div>
-                    <div className="io">{t.input || '(no input)'}</div>
-                  </div>
-                  <div>
-                    <div className="iolabel">Expected</div>
-                    <div className="io">{t.expectedOutput}</div>
-                  </div>
-                  <div>
-                    <div className="iolabel">Actual</div>
-                    <div className="io">{t.actualOutput ?? '—'}</div>
-                  </div>
-                </div>
-                {t.stderr && (
-                  <div style={{ marginTop: '10px' }}>
-                    <div className="iolabel" style={{ color: 'var(--rte)' }}>Stderr</div>
-                    <div className="io io-err">{t.stderr}</div>
-                  </div>
-                )}
-              </div>
-            ))}
-        </div>
-      )}
     </section>
   );
 }

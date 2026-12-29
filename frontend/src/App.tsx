@@ -15,6 +15,7 @@ import { LecturerDashboardView } from './views/LecturerDashboardView';
 import { LecturerCourseView } from './views/LecturerCourseView';
 import { AssignmentEditorView } from './views/AssignmentEditorView';
 import { TestCasesView } from './views/TestCasesView';
+import { TestRunPreviewView } from './views/TestRunPreviewView';
 import { ReviewQueueView } from './views/ReviewQueueView';
 import { SubmissionReviewView } from './views/SubmissionReviewView';
 import { AdminDashboardView } from './views/AdminDashboardView';
@@ -35,6 +36,7 @@ function sectionFor(name: Route['name'], isAdmin: boolean): ShellSection {
     case 'teach-course':
     case 'teach-assignment':
     case 'teach-assignment-new':
+    case 'teach-test-runs':
       return 'teach-courses';
     default:
       return name as ShellSection;
@@ -104,6 +106,7 @@ function Root() {
         <AssignmentEditorView mode="edit" assignmentId={route.assignmentId} />
       )}
       {route.name === 'teach-tests' && <TestCasesView assignmentId={route.assignmentId} />}
+      {route.name === 'teach-test-runs' && <TestRunPreviewView assignmentId={route.assignmentId} />}
       {route.name === 'teach-queue' && <ReviewQueueView assignmentId={route.assignmentId} />}
       {route.name === 'teach-review' && <SubmissionReviewView submissionId={route.submissionId} />}
 
