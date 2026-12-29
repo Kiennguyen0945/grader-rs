@@ -121,19 +121,32 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
     }
     setBusy(true);
     try {
-      const body = {
-        name: form.name.trim() || null,
-        input: form.input,
-        expectedOutput: form.expectedOutput,
-        isPublic: form.isPublic,
-        timeLimitMs: Number(form.timeLimitMs) || 2000,
-        memoryLimitKib: Math.round((Number(form.memoryLimitMb) || 256) * 1024),
-      };
       if (editing) {
+        const body = locked
+          ? {
+              name: form.name.trim() || null,
+              isPublic: form.isPublic,
+            }
+          : {
+              name: form.name.trim() || null,
+              input: form.input,
+              expectedOutput: form.expectedOutput,
+              isPublic: form.isPublic,
+              timeLimitMs: Number(form.timeLimitMs) || 2000,
+              memoryLimitKib: Math.round((Number(form.memoryLimitMb) || 256) * 1024),
+            };
         await data.updateTest(assignmentId, editing.testId, body);
         setNote('Test case updated.');
         closeForm();
       } else {
+        const body = {
+          name: form.name.trim() || null,
+          input: form.input,
+          expectedOutput: form.expectedOutput,
+          isPublic: form.isPublic,
+          timeLimitMs: Number(form.timeLimitMs) || 2000,
+          memoryLimitKib: Math.round((Number(form.memoryLimitMb) || 256) * 1024),
+        };
         await data.createTest(assignmentId, body);
         setNote('Test case added — ready for the next one.');
         setForm((prev) => ({
@@ -153,18 +166,13 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
   }
 
   async function setVisibility(test: TestCase, nextPublic: boolean) {
-    if (locked || busy || test.isPublic === nextPublic) return;
+    if (busy || test.isPublic === nextPublic) return;
     setBusy(true);
     setError('');
     setNote('');
     try {
       await data.updateTest(assignmentId, test.testId, {
-        name: test.name ?? null,
-        input: test.input ?? '',
-        expectedOutput: test.expectedOutput,
         isPublic: nextPublic,
-        timeLimitMs: test.timeLimitMs ?? 2000,
-        memoryLimitKib: test.memoryLimitKib ?? 262144,
       });
       setNote(
         `Test #${test.displayOrder} is now ${nextPublic ? 'public' : 'private'}.`,
@@ -289,8 +297,9 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
         <div className="notice amber" style={{ marginBottom: '16px' }}>
           <Lamp />
           <span>
-            This assignment already has submission results, so its test cases are locked. Delete the
-            submissions first if you really need to change them.
+            This assignment already has student submissions. Input, expected output, resource limits,
+            adding, and deleting are locked — you can still rename tests or switch them between
+            Public and Private.
           </span>
         </div>
       )}
@@ -331,6 +340,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
                 type="number"
                 min={100}
                 value={form.timeLimitMs}
+                disabled={locked && Boolean(editing)}
                 onChange={(e) => setForm({ ...form, timeLimitMs: e.target.value })}
               />
             </div>
@@ -342,6 +352,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
                 min={1}
                 step={1}
                 value={form.memoryLimitMb}
+                disabled={locked && Boolean(editing)}
                 onChange={(e) => setForm({ ...form, memoryLimitMb: e.target.value })}
               />
             </div>
@@ -354,6 +365,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
                 rows={7}
                 style={{ fontFamily: 'var(--mono)', fontSize: '12.5px' }}
                 value={form.input}
+                disabled={locked && Boolean(editing)}
                 onChange={(e) => setForm({ ...form, input: e.target.value })}
               />
             </div>
@@ -364,6 +376,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
                 rows={7}
                 style={{ fontFamily: 'var(--mono)', fontSize: '12.5px' }}
                 value={form.expectedOutput}
+                disabled={locked && Boolean(editing)}
                 onChange={(e) => setForm({ ...form, expectedOutput: e.target.value })}
               />
             </div>
@@ -433,17 +446,13 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
                       className="vis-seg"
                       role="group"
                       aria-label={`Visibility for test ${t.displayOrder}`}
-                      title={
-                        locked
-                          ? 'Visibility is locked after submissions exist'
-                          : 'Switch between public (sample) and private (hidden)'
-                      }
+                      title="Switch between public (sample) and private (hidden)"
                     >
                       <button
                         type="button"
                         className={!t.isPublic ? 'on priv' : ''}
                         aria-pressed={!t.isPublic}
-                        disabled={locked || busy}
+                        disabled={busy}
                         onClick={() => setVisibility(t, false)}
                       >
                         Private
@@ -452,7 +461,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
                         type="button"
                         className={t.isPublic ? 'on pub' : ''}
                         aria-pressed={t.isPublic}
-                        disabled={locked || busy}
+                        disabled={busy}
                         onClick={() => setVisibility(t, true)}
                       >
                         Public
@@ -483,7 +492,7 @@ export function TestCasesView({ assignmentId }: { assignmentId: number }) {
                     <span className="rowactions">
                       <button
                         className="btn btn-ghost btn-sm"
-                        disabled={locked || busy}
+                        disabled={busy}
                         onClick={() => startEdit(t)}
                       >
                         Edit

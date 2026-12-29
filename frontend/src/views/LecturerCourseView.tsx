@@ -382,7 +382,11 @@ export function LecturerCourseView({ courseId }: { courseId: number }) {
                 </thead>
                 <tbody>
                   {rows.map((a) => (
-                    <tr key={a.id}>
+                    <tr
+                      key={a.id}
+                      className="clickable"
+                      onClick={() => navigate(`/teach/assignments/${a.id}/edit`)}
+                    >
                       <td className="mono">{a.code}</td>
                       <td>
                         {a.title}
@@ -401,7 +405,7 @@ export function LecturerCourseView({ courseId }: { courseId: number }) {
                       <td className="dim small">{fmtShort(a.closingTime)}</td>
                       <td className="num mono">{a.testCount ?? 0}</td>
                       <td className="num mono">{a.submissionCount ?? 0}</td>
-                      <td className="num">
+                      <td className="num" onClick={(e) => e.stopPropagation()}>
                         <span className="rowactions">
                           <button
                             className="btn btn-ghost btn-sm"

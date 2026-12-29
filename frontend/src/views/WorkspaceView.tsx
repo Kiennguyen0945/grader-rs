@@ -116,7 +116,12 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const [tab, setTab] = useState<'desc' | 'tests' | 'subs'>('desc');
   const [dockOpen, setDockOpen] = useState(false);
   const [dockTab, setDockTab] = useState<'result' | 'code'>('result');
-  const [openTest, setOpenTest] = useState<number | null>(null);
+  const [openSampleTests, setOpenSampleTests] = useState<number[]>([]);
+  const [openResultTests, setOpenResultTests] = useState<number[]>([]);
+  const toggleSampleTest = (id: number) =>
+    setOpenSampleTests((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const toggleResultTest = (id: number) =>
+    setOpenResultTests((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
@@ -410,7 +415,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   function openSubmission(s: SubmissionSummary) {
     setActiveId(s.submissionId);
     setDetail(null);
-    setOpenTest(null);
+    setOpenResultTests([]);
     setDockOpen(true);
     setDockTab('result');
     setWsView('result');
@@ -575,15 +580,21 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                     Public tests are not available for this assignment.
                   </Empty>
                 ) : (
-                  sampleTests.map((t, i) => (
+                  sampleTests.map((t, i) => {
+                    const isOpen = openSampleTests.includes(t.id);
+                    return (
                     <div key={t.id} style={{ borderBottom: '1px solid var(--line-soft)' }}>
-                      <button className="ws-testrow" onClick={() => setOpenTest(openTest === t.id ? null : t.id)}>
-                        <ChevronRight className="expandchev" />
+                      <button className="ws-testrow" onClick={() => toggleSampleTest(t.id)}>
+                        {isOpen ? (
+                          <ChevronDown className="expandchev" />
+                        ) : (
+                          <ChevronRight className="expandchev" />
+                        )}
                         <span className="idx">{i + 1}</span>
                         <span className="nm">{t.name || `Sample test ${i + 1}`}</span>
                         <span className="tm">public</span>
                       </button>
-                      {openTest === t.id && (
+                      {isOpen && (
                         <div style={{ padding: '0 8px 14px 40px' }}>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                             <div>
@@ -598,7 +609,8 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                         </div>
                       )}
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             )}
@@ -887,13 +899,19 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                         : 'Waiting for the runner to report test results…'}
                     </p>
                   ) : (
-                    results.map((r) => (
+                    results.map((r) => {
+                      const isOpen = openResultTests.includes(r.testId);
+                      return (
                       <div key={`${r.testId}-${r.displayOrder}`} style={{ borderBottom: '1px solid var(--line-soft)' }}>
                         <button
                           className="ws-testrow"
-                          onClick={() => setOpenTest(openTest === r.testId ? null : r.testId)}
+                          onClick={() => toggleResultTest(r.testId)}
                         >
-                          <ChevronRight className="expandchev" />
+                          {isOpen ? (
+                            <ChevronDown className="expandchev" />
+                          ) : (
+                            <ChevronRight className="expandchev" />
+                          )}
                           <span className="idx">{r.displayOrder}</span>
                           <span className="nm">{r.testName || `Test ${r.displayOrder}`}</span>
                           <span className="tm">
@@ -901,7 +919,7 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                           </span>
                           <TestPill status={r.status} />
                         </button>
-                        {openTest === r.testId && (
+                        {isOpen && (
                           <div className="rowdetail" style={{ padding: '0 8px 14px 40px' }}>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                               <div>
@@ -926,7 +944,8 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                           </div>
                         )}
                       </div>
-                    ))
+                      );
+                    })
                   )}
                 </>
               )}
