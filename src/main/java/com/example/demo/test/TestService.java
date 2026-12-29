@@ -52,6 +52,7 @@ public class TestService {
             Long timeLimitMs,
             Long memoryLimitKib) {
         Assignment assignment = ensureAssignmentExists(assignmentId);
+        lockIfHasSubmissions(assignmentId, "Test cases cannot be added after the assignment has received submissions.");
         String normalizedName = normalizeName(name);
         String normalizedInput = normalizeLineEndings(input);
         String normalizedExpectedOutput = normalizeLineEndings(expectedOutput);
@@ -76,18 +77,31 @@ public class TestService {
             Long timeLimitMs,
             Long memoryLimitKib) {
         Test test = findTest(assignmentId, testId);
-        lockIfHasSubmissions(assignmentId, "Test cases cannot be changed after the assignment has received submissions.");
+
+        String normalizedInput = input != null ? normalizeLineEndings(input) : null;
+        String normalizedExpectedOutput = expectedOutput != null ? normalizeLineEndings(expectedOutput) : null;
+
+        boolean gradingChanged =
+                (normalizedInput != null && !java.util.Objects.equals(normalizedInput, test.getInput()))
+                || (normalizedExpectedOutput != null && !java.util.Objects.equals(normalizedExpectedOutput, test.getExpectedOutput()))
+                || (timeLimitMs != null && !java.util.Objects.equals(timeLimitMs, test.getTimeLimitMs()))
+                || (memoryLimitKib != null && !java.util.Objects.equals(memoryLimitKib, test.getMemoryLimitKib()));
+
+        if (gradingChanged) {
+            lockIfHasSubmissions(
+                    assignmentId,
+                    "Test input, expected output, and resource limits cannot be changed after the assignment has received submissions.");
+        }
 
         if (name != null) {
             String normalizedName = normalizeName(name);
             validateName(assignmentId, normalizedName, testId);
             test.setName(normalizedName);
         }
-        if (input != null) {
-            test.setInput(normalizeLineEndings(input));
+        if (normalizedInput != null) {
+            test.setInput(normalizedInput);
         }
-        if (expectedOutput != null) {
-            String normalizedExpectedOutput = normalizeLineEndings(expectedOutput);
+        if (normalizedExpectedOutput != null) {
             if (normalizedExpectedOutput.isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected output cannot be empty.");
             }
