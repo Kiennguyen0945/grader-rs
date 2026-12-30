@@ -113,7 +113,24 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [language, setLanguage] = useState<ProgrammingLanguage>('JAVA');
   const [code, setCode] = useState(TEMPLATES.JAVA);
-  const [tab, setTab] = useState<'desc' | 'tests' | 'subs'>('desc');
+  const parseTab = (value: string | null): 'desc' | 'tests' | 'driver' | 'subs' =>
+    value === 'tests' || value === 'driver' || value === 'subs' ? value : 'desc';
+  const [tab, setTab] = useState<'desc' | 'tests' | 'driver' | 'subs'>(() => parseTab(query.get('tab')));
+  const selectTab = (next: 'desc' | 'tests' | 'driver' | 'subs') => {
+    setTab(next);
+    const [base, qs = ''] = window.location.hash.split('?');
+    const params = new URLSearchParams(qs);
+    if (next === 'desc') {
+      params.delete('tab');
+    } else {
+      params.set('tab', next);
+    }
+    const nextHash = params.toString() ? `${base}?${params.toString()}` : base;
+    window.history.replaceState(null, '', nextHash);
+  };
+  useEffect(() => {
+    setTab(parseTab(query.get('tab')));
+  }, [query]);
   const [dockOpen, setDockOpen] = useState(false);
   const [dockTab, setDockTab] = useState<'result' | 'code'>('result');
   const [openSampleTests, setOpenSampleTests] = useState<number[]>([]);
@@ -494,13 +511,18 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
       <div className="ws-split" id="ws-split" ref={splitRef}>
         <div className="ws-left" id="ws-left" style={{ width: `${leftWidth}%`, display: focusMode ? 'none' : undefined }}>
           <div className="ws-lefttabs" id="ws-lefttabs">
-            <button className={tab === 'desc' ? 'tab on' : 'tab'} onClick={() => setTab('desc')}>
+            <button className={tab === 'desc' ? 'tab on' : 'tab'} onClick={() => selectTab('desc')}>
               Description
             </button>
-            <button className={tab === 'tests' ? 'tab on' : 'tab'} onClick={() => setTab('tests')}>
+            <button className={tab === 'tests' ? 'tab on' : 'tab'} onClick={() => selectTab('tests')}>
               Tests<span className="cnt">{sampleTests.length}</span>
             </button>
-            <button className={tab === 'subs' ? 'tab on' : 'tab'} onClick={() => setTab('subs')}>
+            {assignment.driverCode && assignment.driverCode.trim().length > 0 && (
+              <button className={tab === 'driver' ? 'tab on' : 'tab'} onClick={() => selectTab('driver')}>
+                Driver
+              </button>
+            )}
+            <button className={tab === 'subs' ? 'tab on' : 'tab'} onClick={() => selectTab('subs')}>
               Submissions<span className="cnt">{submissions.length}</span>
             </button>
           </div>
@@ -612,6 +634,25 @@ export function WorkspaceView({ assignmentId }: { assignmentId: number }) {
                     );
                   })
                 )}
+              </div>
+            )}
+
+            {tab === 'driver' && assignment.driverCode && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div className="dim small">
+                  Read-only test harness executed with your submission.
+                </div>
+                <div className="codebox" style={{ maxHeight: '60vh', overflow: 'auto' }}>
+                  <div className="gutter">
+                    {assignment.driverCode.split('\n').map((_, i) => (
+                      <span key={i}>
+                        {i + 1}
+                        <br />
+                      </span>
+                    ))}
+                  </div>
+                  <pre>{assignment.driverCode}</pre>
+                </div>
               </div>
             )}
 

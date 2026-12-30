@@ -92,6 +92,9 @@ public class Assignment {
     @Column(columnDefinition = "TEXT")
     private String driverCode;
 
+    @Column(name = "driver_code_public", nullable = false)
+    private boolean driverCodePublic = false;
+
     protected Assignment() {
     }
     public Assignment(
@@ -232,6 +235,14 @@ public class Assignment {
 
     public void setDriverCode(String driverCode) {
         this.driverCode = driverCode;
+    }
+
+    public boolean isDriverCodePublic() {
+        return driverCodePublic;
+    }
+
+    public void setDriverCodePublic(boolean driverCodePublic) {
+        this.driverCodePublic = driverCodePublic;
     }
 
     public void setUser(User user) {

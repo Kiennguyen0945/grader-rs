@@ -151,6 +151,7 @@ export function AssignmentEditorView(props: Props) {
   const [previewError, setPreviewError] = useState('');
   const [starterCode, setStarterCode] = useState('');
   const [driverCode, setDriverCode] = useState('');
+  const [driverCodePublic, setDriverCodePublic] = useState(false);
   const [codeTab, setCodeTab] = useState<'starter' | 'driver'>('starter');
   const [testCount, setTestCount] = useState(0);
   const [testPreviews, setTestPreviews] = useState<TestCase[]>([]);
@@ -199,6 +200,7 @@ export function AssignmentEditorView(props: Props) {
           );
           setStarterCode(detail.starterCode ?? '');
           setDriverCode(detail.driverCode ?? '');
+          setDriverCodePublic(Boolean(detail.driverCodePublic));
           setStatus(detail.assignmentStatus);
           const [siblings, testsList] = await Promise.all([
             data.assignments(detail.courseId).catch(() => []),
@@ -348,6 +350,7 @@ export function AssignmentEditorView(props: Props) {
             : { floatAbsEps: null, floatRelEps: null }),
         starterCode: props.mode === 'create' ? (hasStarter ? starterCode : null) : (hasStarter ? starterCode : ''),
         driverCode: props.mode === 'create' ? (hasDriver ? driverCode : null) : (hasDriver ? driverCode : ''),
+        driverCodePublic,
       };
       if (props.mode === 'create') {
         if (!session?.userId) throw new Error('Missing user id in the session token.');
@@ -742,25 +745,39 @@ export function AssignmentEditorView(props: Props) {
                   value={driverCode}
                   onChange={setDriverCode}
                   filename={driverFilename}
-                  visibility="private"
-                  visibilityLabel="hidden from students"
-                  placeholder="Optional hidden test harness that invokes the student's code…"
+                  visibility={driverCodePublic ? 'public' : 'private'}
+                  visibilityLabel={driverCodePublic ? 'visible to students (read-only)' : 'hidden from students'}
+                  placeholder="Optional test harness that invokes the student's code…"
                   onInsertTemplate={insertDriverExample}
                 />
-                <div className="dim small" style={{ marginTop: '8px' }}>
+                <label
+                  className="small"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '10px' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={driverCodePublic}
+                    onChange={(e) => setDriverCodePublic(e.target.checked)}
+                  />
+                  Show driver code to students (read-only)
+                </label>
+                <div className="dim small" style={{ marginTop: '6px' }}>
                   {isPython ? (
                     <>
                       Executed as <span className="mono">main.py</span> alongside the student&apos;s{' '}
                       <span className="mono">solution.py</span>. Import their code with{' '}
-                      <span className="mono">import solution</span>. Never sent to students.
+                      <span className="mono">import solution</span>.
                     </>
                   ) : (
                     <>
                       Compiled as <span className="mono">Main.java</span> alongside the student&apos;s{' '}
                       <span className="mono">Solution.java</span> (both in the same package) and run
-                      via <span className="mono">java Main</span>. Never sent to students.
+                      via <span className="mono">java Main</span>.
                     </>
-                  )}
+                  )}{' '}
+                  {driverCodePublic
+                    ? 'Students can inspect it in a read-only Driver tab.'
+                    : 'Hidden from students.'}
                 </div>
               </>
             )}

@@ -58,6 +58,7 @@ export interface AssignmentSummary {
   floatAbsEps?: number | null;
   floatRelEps?: number | null;
   starterCode?: string | null;
+  driverCodePublic?: boolean;
   /** joined client-side from the course list */
   courseCode?: string;
   /** aggregates added by AssignmentResponseDto */
@@ -100,6 +101,7 @@ export interface AssignmentUpsertPayload {
   clearFloatRelEps?: boolean;
   starterCode?: string | null;
   driverCode?: string | null;
+  driverCodePublic?: boolean;
 }
 
 /** `GET /api/assignments/float-tolerance/preview` — FloatToleranceHelper.AcceptedRange */

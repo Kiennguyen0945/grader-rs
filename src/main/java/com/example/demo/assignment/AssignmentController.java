@@ -50,7 +50,8 @@ public class AssignmentController {
             request.floatAbsEps(),
             request.floatRelEps(),
             request.starterCode(),
-            request.driverCode()
+            request.driverCode(),
+            request.driverCodePublic()
     );
     }
 
@@ -69,7 +70,19 @@ public class AssignmentController {
         Double floatAbsEps,
         Double floatRelEps,
         String starterCode,
-        String driverCode
-    ) {}
+        String driverCode,
+        Boolean driverCodePublic
+    ) {
+        public CreateAssignmentRequest(
+                Long userId, String code, String title, Assignment.AssignmentStatus assignmentStatus,
+                String description, Integer submissionLimit, LocalDateTime openingTime,
+                LocalDateTime closingTime, Set<Assignment.ProgrammingLanguage> allowedLanguages,
+                Assignment.ComparisonMode comparisonMode, Double floatAbsEps, Double floatRelEps,
+                String starterCode, String driverCode) {
+            this(userId, code, title, assignmentStatus, description, submissionLimit, openingTime,
+                    closingTime, allowedLanguages, comparisonMode, floatAbsEps, floatRelEps,
+                    starterCode, driverCode, false);
+        }
+    }
     
 }

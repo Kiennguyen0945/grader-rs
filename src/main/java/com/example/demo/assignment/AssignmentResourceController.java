@@ -78,7 +78,8 @@ public class AssignmentResourceController {
                 request.clearFloatAbsEps(),
                 request.clearFloatRelEps(),
                 request.starterCode(),
-                request.driverCode()
+                request.driverCode(),
+                request.driverCodePublic()
         );
     }
 
@@ -129,7 +130,20 @@ public class AssignmentResourceController {
 
             String starterCode,
 
-            String driverCode
+            String driverCode,
+
+            Boolean driverCodePublic
     ) {
+        public UpdateAssignmentRequest(
+                String code, String title, Assignment.AssignmentStatus assignmentStatus,
+                String description, Integer submissionLimit, LocalDateTime openingTime,
+                LocalDateTime closingTime, Set<Assignment.ProgrammingLanguage> allowedLanguages,
+                Assignment.ComparisonMode comparisonMode, Double floatAbsEps, Double floatRelEps,
+                Boolean clearFloatAbsEps, Boolean clearFloatRelEps, String starterCode,
+                String driverCode) {
+            this(code, title, assignmentStatus, description, submissionLimit, openingTime,
+                    closingTime, allowedLanguages, comparisonMode, floatAbsEps, floatRelEps,
+                    clearFloatAbsEps, clearFloatRelEps, starterCode, driverCode, null);
+        }
     }
 }

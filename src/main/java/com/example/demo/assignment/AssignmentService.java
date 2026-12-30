@@ -64,6 +64,31 @@ public class AssignmentService {
         String starterCode,
         String driverCode
     ) {
+        return createAssignment(
+            courseId, userId, code, title, assignmentStatus, description,
+            submissionLimit, openingTime, closingTime, allowedLanguages,
+            comparisonMode, floatAbsEps, floatRelEps, starterCode, driverCode, false);
+    }
+
+    @Transactional
+    public AssignmentResponseDto createAssignment(
+        Long courseId,
+        Long userId,
+        String code,
+        String title,
+        AssignmentStatus assignmentStatus,
+        String description,
+        Integer submissionLimit,
+        LocalDateTime openingTime,
+        LocalDateTime closingTime,
+        Set<ProgrammingLanguage> allowedLanguages,
+        ComparisonMode comparisonMode,
+        Double floatAbsEps,
+        Double floatRelEps,
+        String starterCode,
+        String driverCode,
+        Boolean driverCodePublic
+    ) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course Not Found."));
 
@@ -91,6 +116,7 @@ public class AssignmentService {
         assignment.setFloatRelEps(floatRelEps);
         assignment.setStarterCode(normalizeCode(starterCode));
         assignment.setDriverCode(normalizeCode(driverCode));
+        assignment.setDriverCodePublic(Boolean.TRUE.equals(driverCodePublic));
         return toDto(assignmentRepository.save(assignment));
     }
 
@@ -157,7 +183,10 @@ public class AssignmentService {
                 .map(SampleTestCaseDto::fromEntity)
                 .toList();
 
-        return AssignmentDetailResponseDto.fromEntity(assignment, sampleTests, isLecturer);
+        return AssignmentDetailResponseDto.fromEntity(
+                assignment,
+                sampleTests,
+                isLecturer || assignment.isDriverCodePublic());
     }
 
 
@@ -179,6 +208,33 @@ public class AssignmentService {
             Boolean clearFloatRelEps,
             String starterCode,
             String driverCode
+    ) {
+        return partialUpdateAssignment(
+            assignmentId, code, title, assignmentStatus, description,
+            submissionLimit, openingTime, closingTime, allowedLanguages,
+            comparisonMode, floatAbsEps, floatRelEps, clearFloatAbsEps,
+            clearFloatRelEps, starterCode, driverCode, null);
+    }
+
+    @Transactional
+    public AssignmentResponseDto partialUpdateAssignment(
+            Long assignmentId,
+            String code,
+            String title,
+            AssignmentStatus assignmentStatus,
+            String description,
+            Integer submissionLimit,
+            LocalDateTime openingTime,
+            LocalDateTime closingTime,
+            Set<ProgrammingLanguage> allowedLanguages,
+            ComparisonMode comparisonMode,
+            Double floatAbsEps,
+            Double floatRelEps,
+            Boolean clearFloatAbsEps,
+            Boolean clearFloatRelEps,
+            String starterCode,
+            String driverCode,
+            Boolean driverCodePublic
     ) {
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -242,6 +298,10 @@ public class AssignmentService {
 
         if (driverCode != null) {
             assignment.setDriverCode(normalizeCode(driverCode));
+        }
+
+        if (driverCodePublic != null) {
+            assignment.setDriverCodePublic(driverCodePublic);
         }
 
         if (openingTime != null || closingTime != null) {
@@ -311,8 +371,22 @@ public class AssignmentService {
             Double floatRelEps,
             String starterCode,
             String driverCode,
+            boolean driverCodePublic,
             List<SampleTestCaseDto> sampleTestCases
     ) {
+        public AssignmentDetailResponseDto(
+                Long id, Long courseId, Long userId, String code, String title,
+                AssignmentStatus assignmentStatus, String description, Integer submissionLimit,
+                LocalDateTime openingTime, LocalDateTime closingTime,
+                Set<ProgrammingLanguage> allowedLanguages, ComparisonMode comparisonMode,
+                Double floatAbsEps, Double floatRelEps, String starterCode, String driverCode,
+                List<SampleTestCaseDto> sampleTestCases) {
+            this(id, courseId, userId, code, title, assignmentStatus, description,
+                    submissionLimit, openingTime, closingTime, allowedLanguages,
+                    comparisonMode, floatAbsEps, floatRelEps, starterCode, driverCode,
+                    false, sampleTestCases);
+        }
+
         public static AssignmentDetailResponseDto fromEntity(
                 Assignment assignment,
                 List<SampleTestCaseDto> sampleTestCases,
@@ -337,6 +411,7 @@ public class AssignmentService {
                     assignment.getFloatRelEps(),
                     assignment.getStarterCode(),
                     includeDriverCode ? assignment.getDriverCode() : null,
+                    assignment.isDriverCodePublic(),
                     sampleTestCases != null ? sampleTestCases : List.of()
             );
         }
@@ -358,9 +433,23 @@ public class AssignmentService {
         Double floatAbsEps,
         Double floatRelEps,
         String starterCode,
+        boolean driverCodePublic,
         int testCount,
         long submissionCount
     ) {
+        public AssignmentResponseDto(
+                Long id, Long courseId, Long userId, String code, String title,
+                AssignmentStatus assignmentStatus, String description, Integer submissionLimit,
+                LocalDateTime openingTime, LocalDateTime closingTime,
+                Set<ProgrammingLanguage> allowedLanguages, ComparisonMode comparisonMode,
+                Double floatAbsEps, Double floatRelEps, String starterCode,
+                int testCount, long submissionCount) {
+            this(id, courseId, userId, code, title, assignmentStatus, description,
+                    submissionLimit, openingTime, closingTime, allowedLanguages,
+                    comparisonMode, floatAbsEps, floatRelEps, starterCode, false,
+                    testCount, submissionCount);
+        }
+
         public static AssignmentResponseDto fromEntity(Assignment assignment, int testCount, long submissionCount) {
             if (assignment == null) {
                 return null;
@@ -382,6 +471,7 @@ public class AssignmentService {
                     assignment.getFloatAbsEps(),
                     assignment.getFloatRelEps(),
                     assignment.getStarterCode(),
+                    assignment.isDriverCodePublic(),
                     testCount,
                     submissionCount
             );
