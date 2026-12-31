@@ -41,21 +41,37 @@ jobs:
       - uses: dorny/paths-filter@v3
         id: filter
         with:
+          # we need to filter migration under grader-worker because -> a new migration file can be added
+          # into grader-backend -> grader-worker doesn't know about this -> tests don't run
+          # the new migration file gets into branch main -> breaks grader-worker the next time
+          # we also need to add ci.yaml -> if we ommit it, when we update the ci.yaml file, no test is ran at all
+          # a false sense of everything works just fine
           filters: |
             grader-backend:
               - 'src/**'
               - 'pom.xml'
+              - 'mvnw'
+              - '.mvn/**'
+              - 'Dockerfile.backend.yaml'
+              - '.github/workflows/ci.yaml'
             grader-worker:
               - 'grader-worker/**'
+              - 'src/main/resources/db/migration/**'
+              - '.github/workflows/ci.yaml'
             grader-runner:
               - 'grader-runner/**'
+              - '.github/workflows/ci.yaml'
             frontend:
               - 'frontend/**'
+              - '.github/workflows/ci.yaml'
   frontend-test:
     name: frontend test
     needs: check-changes
     if: needs.check-changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     defaults:
       run:
         working-directory: frontend
@@ -73,10 +89,21 @@ jobs:
       - run: npm run build
       # run test and export in and
       - run: npx vitest run --reporter=junit --outputFile=test-results.xml
+      - name: Publish frontend test results
+        # if: always means always run, no matter what. So the report will be published on the  PR Checks even if this job was failed
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Frontend Test Results
+          path: frontend/test-results.xml
+          reporter: java-junit
   grader-runner-test:
     needs: check-changes
     if: needs.check-changes.outputs.grader-runner == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     defaults:
       run:
         working-directory: grader-runner
@@ -88,11 +115,21 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - run: mvn -f pom.xml test -Dtest=GradingServiceTest
+      - run: mvn -f pom.xml test
+      - name: Publish grader-runner test results
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Grader Runner Test Results
+          path: grader-runner/target/surefire-reports/*.xml
+          reporter: java-junit
   grader-backend-test:
     needs: check-changes
     if: needs.check-changes.outputs.grader-backend == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     services:
       postgres:
         image: postgres:16.15-alpine3.24
@@ -145,10 +182,20 @@ jobs:
           java-version: "21"
           cache: maven
       - run: ./mvnw test
+      - name: Publish grader-backend test results
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Grader Backend Test Results
+          path: target/surefire-reports/*.xml
+          reporter: java-junit
   grader-worker-test:
     needs: check-changes
     if: needs.check-changes.outputs.grader-worker == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     services:
       postgres:
         image: postgres:16.15-alpine3.24
@@ -201,6 +248,13 @@ jobs:
       - name: Run grader-worker tests
         working-directory: grader-worker
         run: ./mvnw test
+      - name: Publish grader-worker test results
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Grader Worker Test Results
+          path: grader-worker/target/surefire-reports/*.xml
+          reporter: java-junit
   grader-backend-build:
     runs-on: ubuntu-latest
     needs: ["check-changes", grader-backend-test]
@@ -253,6 +307,7 @@ jobs:
           # and it will need to build the image from scratch later
           # with mode=max it will save the builder's stages too
           # so it will update the exact layer that has been changed instead of starting from scratch
+          # in github actions cache, images share the shame building bucket. scope=backend provides a seperate bucket preveting that four images overries others when building
           cache-to: type=gha,mode=max,scope=backend
   grader-worker-build:
     runs-on: ubuntu-latest
@@ -348,3 +403,46 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+  # Git branch protection has a wreid rule: For example, if you mark grader-backend-test as required
+  # and then you change a file in frontend/
+  # the grader-backend-test is skipped -> and it doesn't allow you to merge because grader-backend-test doesn't pass
+  #
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs:
+      - frontend-test
+      - grader-runner-test
+      - grader-backend-test
+      - grader-worker-test
+      - frontend-build
+      - grader-runner-build
+      - grader-backend-build
+      - grader-worker-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all upstream jobs passed or were skipped
+        env:
+          FRONTEND_TEST: ${{ needs.frontend-test.result }}
+          GRADER_RUNNER_TEST: ${{ needs.grader-runner-test.result }}
+          GRADER_BACKEND_TEST: ${{ needs.grader-backend-test.result }}
+          GRADER_WORKER_TEST: ${{ needs.grader-worker-test.result }}
+          FRONTEND_BUILD: ${{ needs.frontend-build.result }}
+          GRADER_RUNNER_BUILD: ${{ needs.grader-runner-build.result }}
+          GRADER_BACKEND_BUILD: ${{ needs.grader-backend-build.result }}
+          GRADER_WORKER_BUILD: ${{ needs.grader-worker-build.result }}
+        run: |
+          failed=0
+          for name in FRONTEND_TEST GRADER_RUNNER_TEST GRADER_BACKEND_TEST GRADER_WORKER_TEST FRONTEND_BUILD GRADER_RUNNER_BUILD GRADER_BACKEND_BUILD GRADER_WORKER_BUILD; do
+            result="${!name}"
+            echo "$name: $result"
+            if [[ "$result" == "failure" || "$result" == "cancelled" ]]; then
+              failed=1
+            fi
+          done
+          if [[ "$failed" -ne 0 ]]; then
+            echo "One or more upstream jobs failed or were cancelled."
+            exit 1
+          fi
+          echo "All upstream jobs succeeded or were skipped."
