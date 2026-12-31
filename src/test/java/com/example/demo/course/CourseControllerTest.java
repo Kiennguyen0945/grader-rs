@@ -19,15 +19,18 @@ import org.springframework.http.MediaType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.TestSecurityArgumentResolverConfig;
 import com.example.demo.user.UserRepository;
 
 import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest(CourseController.class)
+@Import(TestSecurityArgumentResolverConfig.class)
 class CourseControllerTest {
     @Autowired 
     private MockMvc mockMvc;

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.concurrent.Callable;
@@ -149,7 +150,7 @@ class RefreshTokenRepositoryTest {
 
   @Test
   void revokeIfActive_whenExpiresAtEqualsNow_returnsZeroAndLeavesRevokedFalse() {
-    Instant now = Instant.now();
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
     RefreshToken saved = saveToken("boundary-user", "hash-boundary", now, false);
 
     int updated = refreshTokenRepository.revokeIfActive(saved.getTokenHash(), now);

@@ -1,0 +1,119 @@
+name: CI
+
+"on":
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.pdf"
+      - "**.png"
+      - "**.jpg"
+      - "**.jpeg"
+      - "**.gif"
+      - "**.svg"
+      - "**.md"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**.pdf"
+      - "**.png"
+      - "**.jpg"
+      - "**.jpeg"
+      - "**.gif"
+      - "**.svg"
+      - "**.md"
+concurrency:
+  #  group workflow by branhce and pull request
+  #  - Push to main → github.ref = refs/heads/main
+  #  - PR #42 → github.ref = refs/pull/42/merge
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # cancel all previous in progress workflow except the newest one
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  check-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      # check changes on src folder with filter is the id below
+      # -> you can change filter to check or whatever you want
+      src: ${{ steps.filter.outputs.src }}
+      grader-woker: ${{ steps.filter.outputs.src }}
+      grader-backend: ${{ steps.filter.outputs.src }}
+      frontend: ${{ steps.filter.outputs.src }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            src:
+              - 'src/**'
+  frontend-test:
+    name: frontend test
+    needs: check-changes
+    if: needs.check-changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          # enable npm cache -> npm = all the dependencies from npm ci and script form package.json
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+          # install dependencies
+      - run: npm ci
+      # run the build for the newest changes
+      - run: npm run build
+      # run test and export in and
+      - run: npx vitest run --reporter=junit --outputFile=test-results.xml
+  backend-test:
+    needs: check-changes
+    if: needs.check-changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.15-alpine3.24
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: grader
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      rabbitmq:
+        image: rabbitmq:4-management
+        env:
+          RABBITMQ_DEFAULT_USER: guest
+          RABBITMQ_DEFAULT_PASS: guest
+        ports:
+          - 5672:5672
+        # t=10s   check #1 starts
+        # t=15s   killed after 5s timeout → FAILED
+        #         ... wait a FULL 10s ...
+        # t=25s   check #2 starts
+        # t=30s   killed → FAILED
+        #         ... wait a FULL 10s ...
+        # t=40s   check #3 starts
+        # interval 10s = waits for 10 seconds before each test
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/postgres
+      SPRING_DATASOURCE_USERNAME: grader
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRINT_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+    steps:
+      - uses: actions/setup-java@v4
+      - run: ./mvmw test

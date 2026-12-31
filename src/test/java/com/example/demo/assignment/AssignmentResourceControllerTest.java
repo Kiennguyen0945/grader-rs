@@ -15,9 +15,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.example.demo.TestSecurityArgumentResolverConfig;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -25,6 +28,7 @@ import java.util.List;
 
 
 @WebMvcTest(AssignmentResourceController.class)
+@Import(TestSecurityArgumentResolverConfig.class)
 public class AssignmentResourceControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -89,7 +93,7 @@ public class AssignmentResourceControllerTest {
                 0,
                 0L
             );
-        when(assignmentService.partialUpdateAssignment(eq(assignmentId), eq("B001"), anyString(), eq(Assignment.AssignmentStatus.DRAFT), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
+        when(assignmentService.partialUpdateAssignment(eq(assignmentId), eq("B001"), anyString(), eq(Assignment.AssignmentStatus.DRAFT), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
         .thenReturn(assignmentResponseDto);
         mockMvc.perform(patch("/api/assignments/" + assignmentId)
         .contentType(MediaType.APPLICATION_JSON)
@@ -206,7 +210,8 @@ public class AssignmentResourceControllerTest {
                 nullable(Boolean.class),
                 nullable(Boolean.class),
                 nullable(String.class),
-                nullable(String.class)
+                nullable(String.class),
+                nullable(Boolean.class)
         )).thenReturn(responseDto);
 
         mockMvc.perform(patch("/api/assignments/" + assignmentId)

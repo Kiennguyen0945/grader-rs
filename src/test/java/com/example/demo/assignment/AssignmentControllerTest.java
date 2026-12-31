@@ -13,14 +13,18 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.example.demo.TestSecurityArgumentResolverConfig;
 
 import tools.jackson.databind.ObjectMapper;
 
 
 @WebMvcTest(AssignmentController.class)
+@Import(TestSecurityArgumentResolverConfig.class)
 public class AssignmentControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -120,7 +124,8 @@ public class AssignmentControllerTest {
                 null,
                 null,
                 null,
-                null
+                null,
+                false
         )).thenReturn(assignmentResponseDto);
 
         mockMvc.perform(
@@ -135,26 +140,27 @@ public class AssignmentControllerTest {
     @Test
     void getAssignmentsByCourseId_whenEmpty_returnsEmptyList() throws Exception {
         Long courseId = 1L;
-        Long userId = 1L;
 
-        when(assignmentService.getAssignmentsByCourseIdAndUserId(courseId, userId))
+        when(assignmentService.getAssignmentsForCourse(eq(courseId), any(), any(Boolean.class)))
             .thenReturn(java.util.List.of());
 
         mockMvc.perform(
             get("/api/courses/{courseId}/assignments", courseId)
-                .param("userId", userId.toString())
         )
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
-    void getAssignmentsByCourseId_withoutUserIdParam_returnsBadRequest() throws Exception {
+    void getAssignmentsByCourseId_withoutUserIdParam_usesNullPrincipal() throws Exception {
         Long courseId = 1L;
 
-        // Missing required @RequestParam Long userId
+        when(assignmentService.getAssignmentsForCourse(courseId, null, false))
+            .thenReturn(java.util.List.of());
+
         mockMvc.perform(get("/api/courses/{courseId}/assignments", courseId))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
@@ -215,6 +221,7 @@ public class AssignmentControllerTest {
             eq(courseId),
             eq(userId),
             eq("B001"),
+            any(),
             any(),
             any(),
             any(),
