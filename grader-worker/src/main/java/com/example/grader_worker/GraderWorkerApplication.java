@@ -6,8 +6,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class GraderWorkerApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(GraderWorkerApplication.class, args);
-	}
+  @MockitoBean
+  private KubernetesClient kubernetesClient;
+
+  public static void main(String[] args) {
+    SpringApplication.run(GraderWorkerApplication.class, args);
+  }
 
 }
