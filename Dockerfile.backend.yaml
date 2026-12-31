@@ -1,11 +1,44 @@
-FROM eclipse-temurin:21-jdk
+FROM eclipse-temurin:21-jdk AS dev
+
+# JDK (Java Development Kit) = Everything needed to build and run Java — includes the compiler (javac), debugging 
+# tools, plus the JRE inside it. Bigger image.
 
 WORKDIR /app
-
+# .mvn is like npm -> It is used to install dependencies and all the things in pom.xml
 COPY .mvn .mvn
+
+# pom.xml is like package.json. It lists all the dependencies the app needed to run
+# mvnw is the script that runs/downloads the exact same version listed in pom.xml 
 COPY mvnw pom.xml ./
 RUN chmod +x mvnw
 
 EXPOSE 8080
 
 CMD ["./mvnw", "spring-boot:run"]
+
+
+FROM dev AS builder
+
+# downloads all libraries from pom.xml into Docker's cache before my source code is copied
+# Without it the building process will be slow because edition one .java file will lead to reinstall all the dependencies
+# -B means batch-mode -> it is a script, don't require human interaction
+
+RUN ./mvnw dependency:go-offline -B
+COPY src ./src
+# compiles all .java into .class and packs everything into runnable .jar in /app/target/*.jar
+
+RUN ./mvnw package -DskipTests -B
+# Java source code (.java) can't run directly, it must compile into bytecode to run (.class)
+# .jar is a ready to run file that contains the whole compiled app + dependencies + a tiny bit of web server (tomcat)
+# we use .jar instead of running spring-boot:run because it is more reliable, more lightweight
+
+# JRE (Java Runtime Environment) = Only what's needed to run already-compiled Java (java -jar app.jar). 
+# No compiler, no dev tools. Smaller and safer.
+
+
+FROM eclipse-temurin:21-jre AS prod
+WORKDIR /app
+COPY --from=builder /app/target/*.jar app.jar
+EXPOSE 8080
+CMD ["java", "-jar", "app.jar"]
+

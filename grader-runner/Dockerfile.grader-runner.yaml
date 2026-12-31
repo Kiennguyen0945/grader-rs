@@ -14,8 +14,6 @@ RUN mvn package -DskipTests
 # --- Stage 2: Final Runtime Stage ---
 FROM eclipse-temurin:21-jdk-alpine
 
-RUN apk add --no-cache time
-
 RUN apk add --no-cache time python3
 
 WORKDIR /app

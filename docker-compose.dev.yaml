@@ -6,6 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend.yaml
+      target: dev
     ports:
       - "8080:8080"
     volumes:
@@ -54,6 +55,7 @@ services:
   #   build:
   #     context: ./grader-worker
   #     dockerfile: Dockerfile.grader-worker.yaml
+  #     target: dev
   #   depends_on:
   #     - grader-postgres
   #     - grader-rabbitmq

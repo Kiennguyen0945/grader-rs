@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jdk
+FROM eclipse-temurin:21-jdk AS dev
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends time \
@@ -8,9 +8,22 @@ WORKDIR /app
 
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-
 RUN chmod +x mvnw
 
-COPY src src
-
 CMD ["./mvnw", "spring-boot:run"]
+
+FROM dev AS builder
+RUN ./mvnw dependency:go-offline -B
+COPY src ./src
+RUN ./mvnw package -DskipTests -B
+
+FROM eclipse-temurin:21-jre AS prod
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends time \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=builder /app/target/*.jar app.jar
+
+CMD ["java", "-jar", "app.jar"]

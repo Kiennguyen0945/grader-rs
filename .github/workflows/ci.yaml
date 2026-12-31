@@ -32,11 +32,9 @@ jobs:
   check-changes:
     runs-on: ubuntu-latest
     outputs:
-      # check changes on src folder with filter is the id below
-      # -> you can change filter to check or whatever you want
-      grader-backend: ${{ steps.filter.outputs.src }}
+      grader-backend: ${{ steps.filter.outputs.grader-backend }}
       grader-worker: ${{ steps.filter.outputs.grader-worker }}
-      grader-runner: ${{ steps.filter.outputs.grader-backend }}
+      grader-runner: ${{ steps.filter.outputs.grader-runner }}
       frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
@@ -44,8 +42,15 @@ jobs:
         id: filter
         with:
           filters: |
-            src:
+            grader-backend:
               - 'src/**'
+              - 'pom.xml'
+            grader-worker:
+              - 'grader-worker/**'
+            grader-runner:
+              - 'grader-runner/**'
+            frontend:
+              - 'frontend/**'
   frontend-test:
     name: frontend test
     needs: check-changes
@@ -196,3 +201,150 @@ jobs:
       - name: Run grader-worker tests
         working-directory: grader-worker
         run: ./mvnw test
+  grader-backend-build:
+    runs-on: ubuntu-latest
+    needs: ["check-changes", grader-backend-test]
+    # every job run receives temporary credentials called GITHUB_TOKEN, and permisisons define what the job can do, in this case
+    permissions:
+      # the job may read code content
+      contents: read
+      # the job may write/update the new built package (container)
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      # Login only on main pushes — skipped on PRs (push: false there anyway)
+      - uses: docker/login-action@v3
+        # read in ci.md
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          # username or bot triggering the run
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Produces tags like ghcr.io/<owner>/<repo>-backend:sha-a1b2c3d + :latest
+      # we needs a id: meta or whatever you want, without it the metadata-action doesn't where to hand the created tag for
+      # you will need to use it in the setps.meta.outputs.tags
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-backend
+          # Generates a tag from the short git commit sha
+          # type = raw and value = latest -> mean whenever merging is successful
+          # adds the latest task on the tag
+          # ghcr will automatically update the old tag -> hands the latest to the newer image
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.backend.yaml
+          target: prod
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          # labels is solely for convenient as it links the package (image) back to your repo including infor like URL/license
+          # nothing will happen if we ommit it -> at least in the overall flow
+          labels: ${{ steps.meta.outputs.labels }}
+          # Read previous saved layers from github cache at the start of the build
+          cache-from: type=gha,scope=backend
+          # by default mode=min -> it means that it only saves the prod stage
+          # and it will need to build the image from scratch later
+          # with mode=max it will save the builder's stages too
+          # so it will update the exact layer that has been changed instead of starting from scratch
+          cache-to: type=gha,mode=max,scope=backend
+  grader-worker-build:
+    runs-on: ubuntu-latest
+    needs: ["check-changes", grader-worker-test]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-worker
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./grader-worker
+          file: ./grader-worker/Dockerfile.grader-worker.yaml
+          target: prod
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker
+  grader-runner-build:
+    runs-on: ubuntu-latest
+    needs: ["check-changes", grader-runner-test]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-runner
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./grader-runner
+          file: ./grader-runner/Dockerfile.grader-runner.yaml
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=runner
+          cache-to: type=gha,mode=max,scope=runner
+  frontend-build:
+    runs-on: ubuntu-latest
+    needs: ["check-changes", frontend-test]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-frontend
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
