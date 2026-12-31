@@ -34,10 +34,10 @@ jobs:
     outputs:
       # check changes on src folder with filter is the id below
       # -> you can change filter to check or whatever you want
-      src: ${{ steps.filter.outputs.src }}
-      grader-woker: ${{ steps.filter.outputs.src }}
       grader-backend: ${{ steps.filter.outputs.src }}
-      frontend: ${{ steps.filter.outputs.src }}
+      grader-worker: ${{ steps.filter.outputs.grader-worker }}
+      grader-runner: ${{ steps.filter.outputs.grader-backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -68,9 +68,25 @@ jobs:
       - run: npm run build
       # run test and export in and
       - run: npx vitest run --reporter=junit --outputFile=test-results.xml
-  backend-test:
+  grader-runner-test:
     needs: check-changes
-    if: needs.check-changes.outputs.backend == 'true'
+    if: needs.check-changes.outputs.grader-runner == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: grader-runner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          # Java itself is opensource and there are many vendoers publishing packages, patches -> temurin is a common choice
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -f pom.xml test -Dtest=GradingServiceTest
+  grader-backend-test:
+    needs: check-changes
+    if: needs.check-changes.outputs.grader-backend == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -81,8 +97,9 @@ jobs:
           POSTGRES_DB: grader
         ports:
           - 5432:5432
+          # pg_isready is a built-in tool that checks whether the db is up or not without needing SQL or a password
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d grader"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -107,13 +124,75 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/postgres
-      SPRING_DATASOURCE_USERNAME: grader
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/grader
+      SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: password
-      SPRINT_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_HOST: localhost
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-      - run: ./mvmw test
+        with:
+          # Java itself is opensource and there are many vendoers publishing packages, patches -> temurin is a common choice
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw test
+  grader-worker-test:
+    needs: check-changes
+    if: needs.check-changes.outputs.grader-worker == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.15-alpine3.24
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: grader
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d grader"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      rabbitmq:
+        image: rabbitmq:4-management
+        env:
+          RABBITMQ_DEFAULT_USER: guest
+          RABBITMQ_DEFAULT_PASS: guest
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/grader
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_RABBITMQ_HOST: localhost
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: grader-worker/pom.xml
+          # because grader-backend owns all the migrations so we need to manually run migrations from backend
+      - name: Apply backend Flyway migrations
+        run: |
+          for f in $(ls src/main/resources/db/migration/V*.sql | sort -V); do
+            echo "Applying $f"
+            PGPASSWORD=password psql -h localhost -U postgres -d grader -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Run grader-worker tests
+        working-directory: grader-worker
+        run: ./mvnw test
