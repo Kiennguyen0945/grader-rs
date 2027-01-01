@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -17,6 +18,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
@@ -98,9 +100,17 @@ class SubmissionServiceTest {
 
     @Test
     void lecturerCanCreateTestRunOnDraftAssignmentBypassingAttemptLimit() {
+        com.example.demo.test.Test t1 = new com.example.demo.test.Test(
+            draftAssignment, "T1", "1\n", "2\n", true, 1, 1000L, 65536L
+        );
+        ReflectionTestUtils.setField(t1, "id", 1L);
+        draftAssignment.setComparisonMode(Assignment.ComparisonMode.EXACT);
+        draftAssignment.setDriverCode("driver");
+
         when(assignmentRepository.findById(100L)).thenReturn(Optional.of(draftAssignment));
         when(userRepository.findById(10L)).thenReturn(Optional.of(lecturer));
         when(testRepository.countByAssignmentId(100L)).thenReturn(2L);
+        when(testRepository.findByAssignmentId(100L)).thenReturn(List.of(t1));
         when(submissionRepository.countByAssignmentIdAndUserIdAndIsTestRunTrue(100L, 10L)).thenReturn(5L);
         when(submissionRepository.save(any(Submission.class))).thenAnswer(inv -> {
             Submission s = inv.getArgument(0);
@@ -121,7 +131,14 @@ class SubmissionServiceTest {
         assertEquals(500L, dto.submissionId());
         assertTrue(dto.isTestRun());
         assertEquals(6, dto.attemptNumber());
-        verify(producer).send(500L, 600L);
+        ArgumentCaptor<String> jsonCaptor = ArgumentCaptor.forClass(String.class);
+        verify(producer).send(eq(500L), eq(600L), jsonCaptor.capture());
+        String json = jsonCaptor.getValue();
+        assertTrue(json.contains("\"submissionId\":500"));
+        assertTrue(json.contains("\"gradingRunId\":600"));
+        assertTrue(json.contains("\"comparisonMode\":\"EXACT\""));
+        assertTrue(json.contains("\"driverCode\":\"driver\""));
+        assertTrue(json.contains("\"testId\":1"));
     }
 
     @Test
@@ -138,7 +155,7 @@ class SubmissionServiceTest {
         );
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verify(producer, never()).send(any(), any());
+        verify(producer, never()).send(any(), any(), any());
     }
 
     @Test
@@ -154,7 +171,7 @@ class SubmissionServiceTest {
         );
 
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-        verify(producer, never()).send(any(), any());
+        verify(producer, never()).send(any(), any(), any());
     }
 
     @Test
@@ -186,7 +203,7 @@ class SubmissionServiceTest {
         );
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verify(producer, never()).send(any(), any());
+        verify(producer, never()).send(any(), any(), any());
     }
 
     @Test

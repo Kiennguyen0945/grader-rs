@@ -42,7 +42,7 @@ public class SubmissionConsumer {
             );
         }
         try {
-            gradingService.grade(submission, gradingRun);
+            gradingService.grade(submission, gradingRun, message.requestJson());
             submissionRepository.save(submission);
             gradingRunRepository.save(gradingRun);
         }  catch (GradingException e) {
@@ -94,6 +94,7 @@ public class SubmissionConsumer {
     }
     public record SubmissionGradingMessage (
         Long submissionId,
-        Long gradingRunId
+        Long gradingRunId,
+        String requestJson
     ) {}
 }

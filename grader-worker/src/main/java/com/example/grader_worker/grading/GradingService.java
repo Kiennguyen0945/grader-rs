@@ -2,13 +2,10 @@ package com.example.grader_worker.grading;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 
-import com.example.grader_worker.assignment.Assignment;
-import com.example.grader_worker.assignment.AssignmentRepository;
 import com.example.grader_worker.gradingrun.GradingRun;
 import com.example.grader_worker.gradingrun.GradingRunRepository;
 import com.example.grader_worker.submission.Submission;
@@ -18,24 +15,15 @@ import com.example.grader_worker.submissiontest.SubmissionTestRepository;
 import com.example.grader_worker.test.Test;
 import com.example.grader_worker.test.TestRepository;
 import com.example.grader_worker.config.KubernetesJobService;
-import com.example.grader_worker.model.GradingJobRequest;
 import com.example.grader_worker.model.GradingResultResponse;
-import com.example.grader_worker.model.TestRequest;
 import com.example.grader_worker.rabbitmq.SubmissionStatusProducer;
-import com.example.grader_worker.model.SubmissionRequest;
 import com.example.grader_worker.model.SubmissionTestResponse;
-import com.example.grader_worker.model.GradingRunRequest;
-
-
-
-import tools.jackson.databind.ObjectMapper;
 
 
 
 @Service
 
 public class GradingService {
-    private final AssignmentRepository assignmentRepository;
     private final SubmissionTestRepository submissionTestRepository;
     private final SubmissionRepository submissionRepository;
     private final GradingRunRepository gradingRunRepository;
@@ -43,16 +31,13 @@ public class GradingService {
     private final KubernetesJobService kubernetesJobService;
     private final SubmissionStatusProducer submissionStatusProducer;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
     public GradingService(
-            AssignmentRepository assignmentRepository, 
             SubmissionTestRepository submissionTestRepository, 
             SubmissionRepository submissionRepository, 
             GradingRunRepository gradingRunRepository,
             TestRepository testRepository, 
             KubernetesJobService kubernetesJobService, 
             SubmissionStatusProducer submissionStatusProducer) {
-        this.assignmentRepository = assignmentRepository;
         this.submissionTestRepository = submissionTestRepository;
         this.submissionRepository = submissionRepository;
         this.gradingRunRepository = gradingRunRepository;
@@ -60,13 +45,15 @@ public class GradingService {
         this.kubernetesJobService = kubernetesJobService;
         this.submissionStatusProducer = submissionStatusProducer;
     }
-   public void grade(Submission submission, GradingRun gradingRun) throws IOException {
+   public void grade(Submission submission, GradingRun gradingRun, String requestJson) throws IOException {
         if (gradingRun.getStatus() == GradingRun.Status.COMPLETED
                 || gradingRun.getStatus() == GradingRun.Status.FAILED) {
             return;
         }
-        Assignment assignment = findAssignment(submission);
-        validateAssignment(assignment, submission);
+        if (requestJson == null || requestJson.isBlank()) {
+            submission.setStatus(Submission.Status.SYSTEM_ERROR);
+            throw new IllegalStateException("Grading job request payload is missing.");
+        }
         setSubmission(submission, Submission.Status.RUNNING, null);
         setGradingRun(gradingRun, GradingRun.Status.RUNNING, null, LocalDateTime.now(), null, null, null);
 
@@ -77,28 +64,8 @@ public class GradingService {
             GradingRun.Status.RUNNING.name(),
             null
         );
-        SubmissionRequest submissionRequest = new SubmissionRequest(submission.getId(), submission.getSourceCode(), submission.getProgrammingLanguage().name(), Submission.Status.RUNNING.name(), null);
-        LocalDateTime createdAt = LocalDateTime.now();
-        GradingRunRequest gradingRunRequest = new GradingRunRequest(gradingRun.getId(), GradingRun.Status.RUNNING.name(), null, createdAt, null, null);
-        List<Test> tests = assignment.getTests();
-        List<TestRequest> testRequests = addTests(gradingRun, tests);
 
-        String comparisonMode = assignment.getComparisonMode() != null
-            ? assignment.getComparisonMode().name()
-            : Assignment.ComparisonMode.NORMALIZED_LINES.name();
-        GradingJobRequest gradingJobRequest = new GradingJobRequest(
-            submissionRequest,
-            gradingRunRequest,
-            testRequests,
-            comparisonMode,
-            assignment.getFloatAbsEps(),
-            assignment.getFloatRelEps(),
-            assignment.getDriverCode()
-        );
-
-        String json = objectMapper.writeValueAsString(gradingJobRequest);
-
-        GradingResultResponse response = kubernetesJobService.createJob(submission.getId(), gradingRun.getId(), json);
+        GradingResultResponse response = kubernetesJobService.createJob(submission.getId(), gradingRun.getId(), requestJson);
 
         setSubmission(submission, toSubmissionStatus(response.submission().status()), response.submission().submissionGrade());
         setGradingRun(gradingRun, toGradingRunStatus(response.gradingRun().status()), response.gradingRun().gradingRunGrade(), null, response.gradingRun().startedAt(), response.gradingRun().finishedAt(), response.gradingRun().errorString());
@@ -158,43 +125,6 @@ public class GradingService {
         gradingRun.setErrorString(errorString);
         gradingRunRepository.save(gradingRun);
     }
-
-   private Assignment findAssignment(Submission submission) {
-        Assignment assignment = 
-            assignmentRepository
-            .findByIdWithTests(submission.getAssignment().getId())
-            .orElseThrow(() -> new IllegalStateException("Assignment not found."));
-            return assignment;
-   }
-
-   private void validateAssignment(Assignment assignment, Submission submission) {
-        int testsCount = assignment.getTests().size();
-        if (testsCount == 0) {
-            submission.setStatus(Submission.Status.SYSTEM_ERROR);
-            throw new IllegalStateException("Assignment has no test cases.");
-        }
-   }
-
-
-  
-
-    private List<TestRequest> addTests(
-    GradingRun gradingRun, 
-    List<Test> tests
-    ) {
-    List<TestRequest> testRequests = new ArrayList<>();
-    for (Test test : tests) {
-        TestRequest testRequest = new TestRequest(
-            test.getId(),
-            test.getInput(),
-            test.getExpectedOutput(),
-            test.getTimeLimitMs(),
-            test.getMemoryLimitKib()
-        );
-        testRequests.add(testRequest);
-    }
-    return testRequests;
-   }
 
     private Submission.Status toSubmissionStatus(String status) {
         if (status == null || status.isBlank()) {

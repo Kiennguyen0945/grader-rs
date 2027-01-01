@@ -71,11 +71,11 @@ class SubmissionConsumerTest {
             submission.setStatus(Submission.Status.RUNNING);
             gradingRun.setStatus(GradingRun.Status.RUNNING);
             throw new RuntimeException("Pod killed");
-        }).when(gradingService).grade(submission, gradingRun);
+        }).when(gradingService).grade(submission, gradingRun, "{}");
 
         setId(submission, 1L);
         SubmissionConsumer.SubmissionGradingMessage msg =
-            new SubmissionConsumer.SubmissionGradingMessage(1L, 10L);
+            new SubmissionConsumer.SubmissionGradingMessage(1L, 10L, "{}");
 
         assertThrows(IllegalStateException.class, () -> consumer.receiveMessage(msg));
         assertEquals(Submission.Status.RUNNING, submission.getStatus());
@@ -89,9 +89,9 @@ class SubmissionConsumerTest {
         setId(gradingRun, 10L);
         doAnswer(inv -> {
             throw new GradingException(Submission.Status.TIME_LIMIT_EXCEEDED, "TLE");
-        }).when(gradingService).grade(submission, gradingRun);
+        }).when(gradingService).grade(submission, gradingRun, "{}");
 
-        consumer.receiveMessage(new SubmissionConsumer.SubmissionGradingMessage(1L, 10L));
+        consumer.receiveMessage(new SubmissionConsumer.SubmissionGradingMessage(1L, 10L, "{}"));
 
         assertEquals(Submission.Status.TIME_LIMIT_EXCEEDED, submission.getStatus());
         assertEquals(GradingRun.Status.FAILED, gradingRun.getStatus());
@@ -106,7 +106,7 @@ class SubmissionConsumerTest {
         submission.setStatus(Submission.Status.RUNNING);
         gradingRun.setStatus(GradingRun.Status.RUNNING);
 
-        consumer.handleDeadLetter(new SubmissionConsumer.SubmissionGradingMessage(1L, 10L));
+        consumer.handleDeadLetter(new SubmissionConsumer.SubmissionGradingMessage(1L, 10L, "{}"));
 
         assertEquals(Submission.Status.SYSTEM_ERROR, submission.getStatus());
         assertEquals(GradingRun.Status.FAILED, gradingRun.getStatus());

@@ -23,7 +23,6 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 import com.example.grader_worker.assignment.Assignment;
-import com.example.grader_worker.assignment.AssignmentRepository;
 import com.example.grader_worker.config.KubernetesJobService;
 import com.example.grader_worker.gradingrun.GradingRun;
 import com.example.grader_worker.gradingrun.GradingRunRepository;
@@ -41,8 +40,7 @@ import com.example.grader_worker.test.TestRepository;
 
 class GradingServiceTest {
 
-    @Mock
-    private AssignmentRepository assignmentRepository;
+    private static final String SAMPLE_REQUEST_JSON = "{\"submission\":{\"submissionId\":1}}";
 
     @Mock
     private SubmissionTestRepository submissionTestRepository;
@@ -70,7 +68,6 @@ class GradingServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         gradingService = new GradingService(
-            assignmentRepository,
             submissionTestRepository,
             submissionRepository,
             gradingRunRepository,
@@ -89,9 +86,6 @@ class GradingServiceTest {
             assignment, "Hello World", "", "Hello World", true, 1, 4000L, 256L * 1024
         );
         assignment.addTest(test);
-
-        when(assignmentRepository.findByIdWithTests(nullable(Long.class)))
-            .thenReturn(Optional.of(assignment));
     }
 
     @Test
@@ -114,12 +108,12 @@ class GradingServiceTest {
             List.of(new SubmissionTestResponse(null, test.getId(), SubmissionTest.Status.PASSED.name(), "Hello World", 2048L, 15L, "warn"))
         );
 
-        when(kubernetesJobService.createJob(nullable(Long.class), nullable(Long.class), any(String.class)))
+        when(kubernetesJobService.createJob(nullable(Long.class), nullable(Long.class), eq(SAMPLE_REQUEST_JSON)))
             .thenReturn(response);
         when(testRepository.findById(nullable(Long.class)))
             .thenReturn(Optional.of(test));
 
-        gradingService.grade(submission, gradingRun);
+        gradingService.grade(submission, gradingRun, SAMPLE_REQUEST_JSON);
 
         assertEquals(Submission.Status.ACCEPTED, submission.getStatus());
         assertEquals(10.0, submission.getGrade());
@@ -156,7 +150,7 @@ class GradingServiceTest {
         GradingRun gradingRun = new GradingRun(submission, "test");
         gradingRun.setStatus(GradingRun.Status.COMPLETED);
 
-        gradingService.grade(submission, gradingRun);
+        gradingService.grade(submission, gradingRun, SAMPLE_REQUEST_JSON);
 
         verifyNoInteractions(kubernetesJobService, submissionStatusProducer, submissionTestRepository);
     }
@@ -169,23 +163,15 @@ class GradingServiceTest {
         GradingRun gradingRun = new GradingRun(submission, "test");
         gradingRun.setStatus(GradingRun.Status.FAILED);
 
-        gradingService.grade(submission, gradingRun);
+        gradingService.grade(submission, gradingRun, SAMPLE_REQUEST_JSON);
 
         verifyNoInteractions(kubernetesJobService, submissionStatusProducer, submissionTestRepository);
     }
 
     @Test
-    void assignmentHasNoTestCase_returnsIllegalStateException() {
-        Assignment assignmentWithoutTests = new Assignment(
-            "A002",
-            "Empty assignment",
-            Assignment.AssignmentStatus.PUBLISHED
-        );
-        when(assignmentRepository.findByIdWithTests(null))
-            .thenReturn(Optional.of(assignmentWithoutTests));
-
+    void grade_whenRequestJsonMissing_throwsIllegalStateException() {
         Submission submission = new Submission(
-            assignmentWithoutTests,
+            assignment,
             "public class Main {}",
             Submission.Status.QUEUED,
             ProgrammingLanguage.JAVA,
@@ -196,10 +182,10 @@ class GradingServiceTest {
 
         IllegalStateException exception = assertThrows(
             IllegalStateException.class,
-            () -> gradingService.grade(submission, gradingRun)
+            () -> gradingService.grade(submission, gradingRun, " ")
         );
 
-        assertEquals("Assignment has no test cases.", exception.getMessage());
+        assertEquals("Grading job request payload is missing.", exception.getMessage());
         assertEquals(Submission.Status.SYSTEM_ERROR, submission.getStatus());
         verifyNoInteractions(kubernetesJobService);
     }
