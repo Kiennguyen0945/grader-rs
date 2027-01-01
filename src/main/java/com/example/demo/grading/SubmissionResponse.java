@@ -1,4 +1,4 @@
-package com.example.grader_worker.model;
+package com.example.demo.grading;
 
 public record SubmissionResponse(
     Long submissionId,

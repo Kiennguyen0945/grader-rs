@@ -1,4 +1,5 @@
-package com.example.grader_worker.model;
+package com.example.demo.grading;
+
 public record SubmissionTestResponse(
     Long gradingRunId,
     Long testId,

@@ -3,7 +3,6 @@ package com.example.grader_worker.config;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-import org.hibernate.query.sqm.tree.expression.SqmJsonNullBehavior;
 import org.springframework.stereotype.Service;
 
 import io.fabric8.kubernetes.api.model.ConfigMapBuilder;
@@ -18,10 +17,6 @@ import io.fabric8.kubernetes.client.KubernetesClient;
 import jakarta.annotation.PostConstruct;
 
 import com.example.grader_worker.grading.GradingException;
-import com.example.grader_worker.model.GradingResultResponse;
-import com.example.grader_worker.submission.Submission;
-
-import tools.jackson.databind.ObjectMapper;
 
 import io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicyBuilder;
 
@@ -53,14 +48,13 @@ public class KubernetesJobService {
             ).serverSideApply();
     }
 
-    public GradingResultResponse createJob(
+    public String createJob(
         Long submissionId,
         Long gradingRunId,
         String requestJson) {
 
             String jobName = "grading-" + submissionId + "-" + gradingRunId;
             String configMapName = jobName + "-input";
-            ObjectMapper objectMapper = new ObjectMapper();
             try {
             cleanUpConfigMapAndJob(jobName, configMapName);
             client.configMaps()
@@ -188,11 +182,11 @@ public class KubernetesJobService {
                     && "DeadlineExceeded".equals(c.getReason()));
 
             if (timedOut) {
-                throw new GradingException(Submission.Status.TIME_LIMIT_EXCEEDED, "Grading job failed: Time Limit Exceeded.");
+                throw new GradingException("TIME_LIMIT_EXCEEDED", "Grading job failed: Time Limit Exceeded.");
             }
 
             if (terminated != null && "OOMKilled".equals(terminated.getReason())) {
-                throw new GradingException(Submission.Status.MEMORY_LIMIT_EXCEEDED, "Grading job failed: Out of Memory.");
+                throw new GradingException("MEMORY_LIMIT_EXCEEDED", "Grading job failed: Out of Memory.");
             }
         
             
@@ -212,7 +206,7 @@ public class KubernetesJobService {
                 throw new RuntimeException("Grading job failed (" + jobName + "). Logs:\n" + output);
             }
 
-            return objectMapper.readValue(output.trim(), GradingResultResponse.class);
+            return output.trim();
 
             
             } 
