@@ -41,9 +41,6 @@ jobs:
       - uses: dorny/paths-filter@v3
         id: filter
         with:
-          # we need to filter migration under grader-worker because -> a new migration file can be added
-          # into grader-backend -> grader-worker doesn't know about this -> tests don't run
-          # the new migration file gets into branch main -> breaks grader-worker the next time
           # we also need to add ci.yaml -> if we ommit it, when we update the ci.yaml file, no test is ran at all
           # a false sense of everything works just fine
           filters: |
@@ -56,7 +53,6 @@ jobs:
               - '.github/workflows/ci.yaml'
             grader-worker:
               - 'grader-worker/**'
-              - 'src/main/resources/db/migration/**'
               - '.github/workflows/ci.yaml'
             grader-runner:
               - 'grader-runner/**'
@@ -197,19 +193,6 @@ jobs:
       contents: read
       checks: write
     services:
-      postgres:
-        image: postgres:16.15-alpine3.24
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: grader
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d grader"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
       rabbitmq:
         image: rabbitmq:4-management
         env:
@@ -223,9 +206,6 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/grader
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: password
       SPRING_RABBITMQ_HOST: localhost
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: guest
@@ -238,13 +218,6 @@ jobs:
           java-version: "21"
           cache: maven
           cache-dependency-path: grader-worker/pom.xml
-          # because grader-backend owns all the migrations so we need to manually run migrations from backend
-      - name: Apply backend Flyway migrations
-        run: |
-          for f in $(ls src/main/resources/db/migration/V*.sql | sort -V); do
-            echo "Applying $f"
-            PGPASSWORD=password psql -h localhost -U postgres -d grader -v ON_ERROR_STOP=1 -f "$f"
-          done
       - name: Run grader-worker tests
         working-directory: grader-worker
         run: ./mvnw test

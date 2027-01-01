@@ -21,6 +21,10 @@ public class RabbitMQConfig {
     public static final String SUBMISSION_STATUS_EXCHANGE = "submission.status.exchange";
     public static final String SUBMISSION_STATUS_KEY = "submission.status.key";
 
+    public static final String SUBMISSION_RESULT_QUEUE = "submission.result.queue";
+    public static final String SUBMISSION_RESULT_EXCHANGE = "submission.result.exchange";
+    public static final String SUBMISSION_RESULT_KEY = "submission.result.key";
+
 
     @Bean
     public DirectExchange exchange() {
@@ -45,6 +49,24 @@ public class RabbitMQConfig {
             .bind(submissionStatusQueue)
             .to(submissionStatusExchange)
             .with(SUBMISSION_STATUS_KEY);
+    }
+
+    @Bean
+    public DirectExchange submissionResultExchange() {
+        return new DirectExchange(SUBMISSION_RESULT_EXCHANGE);
+    }
+
+    @Bean
+    public Queue submissionResultQueue() {
+        return QueueBuilder.durable(SUBMISSION_RESULT_QUEUE).build();
+    }
+
+    @Bean
+    public Binding submissionResultBinding(Queue submissionResultQueue, DirectExchange submissionResultExchange) {
+        return BindingBuilder
+            .bind(submissionResultQueue)
+            .to(submissionResultExchange)
+            .with(SUBMISSION_RESULT_KEY);
     }
 
 

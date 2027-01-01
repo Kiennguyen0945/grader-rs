@@ -13,9 +13,9 @@ public class SubmissionProducer {
     public SubmissionProducer(RabbitTemplate rabbitTemplate) {
         this.rabbitTemplate = rabbitTemplate;
     }
-    public void send(Long submissionId, Long gradingRunId) {
+    public void send(Long submissionId, Long gradingRunId, String requestJson) {
      
-        SubmissionGradingMessage message = new SubmissionGradingMessage(submissionId, gradingRunId);
+        SubmissionGradingMessage message = new SubmissionGradingMessage(submissionId, gradingRunId, requestJson);
         rabbitTemplate.convertAndSend(
             "submission.exchange",
              "submission.key",

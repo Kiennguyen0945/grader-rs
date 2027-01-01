@@ -1,11 +1,12 @@
-package com.example.grader_worker.model;
+package com.example.demo.grading;
+
 import java.time.LocalDateTime;
 
-public record GradingRunRequest(
+public record GradingRunResponse(
     Long gradingRunId,
     String status,
     Double gradingRunGrade,
-    LocalDateTime createdAt,
     LocalDateTime startedAt,
-    LocalDateTime finishedAt
+    LocalDateTime finishedAt,
+    String errorString
 ) {}

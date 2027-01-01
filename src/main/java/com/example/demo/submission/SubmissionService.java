@@ -7,6 +7,10 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.demo.assignment.Assignment;
 import com.example.demo.assignment.AssignmentRepository;
 import com.example.demo.courseUser.CourseUserRepository;
+import com.example.demo.grading.GradingJobRequest;
+import com.example.demo.grading.GradingRunRequest;
+import com.example.demo.grading.SubmissionRequest;
+import com.example.demo.grading.TestRequest;
 import com.example.demo.gradingrun.GradingRun;
 import com.example.demo.gradingrun.GradingRunRepository;
 import com.example.demo.rabbitmq.SubmissionProducer;
@@ -18,6 +22,7 @@ import com.example.demo.user.User;
 import com.example.demo.user.UserRepository;
 
 import jakarta.transaction.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -38,6 +43,7 @@ public class SubmissionService {
     private final GradingRunRepository gradingRunRepository;
     private final SubmissionTestRepository submissionTestRepository;
     private final TestRepository testRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
     public SubmissionService(
         SubmissionRepository submissionRepository,
         AssignmentRepository assignmentRepository,
@@ -160,6 +166,11 @@ public class SubmissionService {
 
         int attemptNumber = (int) previousAttempts + 1;
 
+        List<Test> tests = testRepository.findByAssignmentId(assignmentId);
+        if (tests.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Assignment has no test cases.");
+        }
+
         Submission submission = new Submission(
             assignment,
             user,
@@ -173,10 +184,57 @@ public class SubmissionService {
         Submission savedSubmission = submissionRepository.save(submission);
         GradingRun gradingRun = new GradingRun(savedSubmission, null, null);
         GradingRun savedGradingRun = gradingRunRepository.save(gradingRun);
-        producer.send(savedSubmission.getId(), savedGradingRun.getId());
+        String requestJson = buildGradingJobRequestJson(assignment, savedSubmission, savedGradingRun, tests);
+        producer.send(savedSubmission.getId(), savedGradingRun.getId(), requestJson);
         return SubmissionResponseDto.fromEntity(
             savedSubmission, savedGradingRun.getCreatedAt()
         );
+    }
+
+    private String buildGradingJobRequestJson(
+            Assignment assignment,
+            Submission submission,
+            GradingRun gradingRun,
+            List<Test> tests
+    ) {
+        SubmissionRequest submissionRequest = new SubmissionRequest(
+            submission.getId(),
+            submission.getSourceCode(),
+            submission.getProgrammingLanguage().name(),
+            Submission.Status.RUNNING.name(),
+            null
+        );
+        GradingRunRequest gradingRunRequest = new GradingRunRequest(
+            gradingRun.getId(),
+            GradingRun.Status.RUNNING.name(),
+            null,
+            gradingRun.getCreatedAt() != null ? gradingRun.getCreatedAt() : LocalDateTime.now(),
+            null,
+            null
+        );
+        List<TestRequest> testRequests = tests.stream()
+            .map(test -> new TestRequest(
+                test.getId(),
+                test.getInput(),
+                test.getExpectedOutput(),
+                test.getTimeLimitMs(),
+                test.getMemoryLimitKib()
+            ))
+            .toList();
+        String comparisonMode = assignment.getComparisonMode() != null
+            ? assignment.getComparisonMode().name()
+            : Assignment.ComparisonMode.NORMALIZED_LINES.name();
+
+        GradingJobRequest jobRequest = new GradingJobRequest(
+            submissionRequest,
+            gradingRunRequest,
+            testRequests,
+            comparisonMode,
+            assignment.getFloatAbsEps(),
+            assignment.getFloatRelEps(),
+            assignment.getDriverCode()
+        );
+        return objectMapper.writeValueAsString(jobRequest);
     }
 
     public List<SubmissionResponseDto> getSubmissionsByAssignmentId(
@@ -324,7 +382,7 @@ public class SubmissionService {
         List<SubmissionTestResultDto> testResults
     ) {}
 
-    public record SubmissionGradingMessage(Long submissionId, Long gradingRunId) {
+    public record SubmissionGradingMessage(Long submissionId, Long gradingRunId, String requestJson) {
     }
 
     public record SubmissionResponseDto(
