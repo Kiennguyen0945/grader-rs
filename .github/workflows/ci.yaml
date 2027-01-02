@@ -57,7 +57,6 @@ jobs:
               - 'frontend/**'
               - '.github/workflows/ci.yaml'
   grader-frontend-test:
-    name: frontend test
     needs: check-changes
     if: needs.check-changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -343,7 +342,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=runner
   grader-frontend-build:
     runs-on: ubuntu-latest
-    needs: ["check-changes", frontend-test]
+    needs: ["check-changes", grader-frontend-test]
     permissions:
       contents: read
       packages: write
@@ -382,11 +381,11 @@ jobs:
     if: always()
     needs:
       - check-changes
-      - frontend-test
+      - grader-frontend-test
       - grader-runner-test
       - grader-backend-test
       - grader-worker-test
-      - frontend-build
+      - grader-frontend-build
       - grader-runner-build
       - grader-backend-build
       - grader-worker-build
@@ -395,17 +394,17 @@ jobs:
       - name: Verify all upstream jobs passed or were skipped
         env:
           CHECK_CHANGES: ${{ needs.check-changes.result }}
-          FRONTEND_TEST: ${{ needs.frontend-test.result }}
+          GRADER_FRONTEND_TEST: ${{ needs.grader-frontend-test.result }}
           GRADER_RUNNER_TEST: ${{ needs.grader-runner-test.result }}
           GRADER_BACKEND_TEST: ${{ needs.grader-backend-test.result }}
           GRADER_WORKER_TEST: ${{ needs.grader-worker-test.result }}
-          FRONTEND_BUILD: ${{ needs.frontend-build.result }}
+          GRADER_FRONTEND_BUILD: ${{ needs.grader-frontend-build.result }}
           GRADER_RUNNER_BUILD: ${{ needs.grader-runner-build.result }}
           GRADER_BACKEND_BUILD: ${{ needs.grader-backend-build.result }}
           GRADER_WORKER_BUILD: ${{ needs.grader-worker-build.result }}
         run: |
           failed=0
-          for name in CHECK_CHANGES FRONTEND_TEST GRADER_RUNNER_TEST GRADER_BACKEND_TEST GRADER_WORKER_TEST FRONTEND_BUILD GRADER_RUNNER_BUILD GRADER_BACKEND_BUILD GRADER_WORKER_BUILD; do
+          for name in CHECK_CHANGES GRADER_FRONTEND_TEST GRADER_RUNNER_TEST GRADER_BACKEND_TEST GRADER_WORKER_TEST GRADER_FRONTEND_BUILD GRADER_RUNNER_BUILD GRADER_BACKEND_BUILD GRADER_WORKER_BUILD; do
             result="${!name}"
             echo "$name: $result"
             if [[ "$result" == "failure" || "$result" == "cancelled" ]]; then
